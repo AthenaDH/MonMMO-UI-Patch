@@ -392,7 +392,7 @@ public final class da {
             Intrinsics.checkNotNullParameter((Object)spriteBatch, (String)"");
             Intrinsics.checkNotNullParameter((Object)bitmapFont, (String)"");
             Intrinsics.checkNotNullParameter((Object)orthographicCamera, (String)"");
-            if (!this.e) {
+            if (!this.e || EncounterTracker.isBattleActive()) {
                 this.p = null;
                 clearHudBounds();
                 MinimapWidget.clearActiveBounds();

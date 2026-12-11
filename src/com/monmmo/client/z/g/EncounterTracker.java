@@ -174,6 +174,31 @@ public final class EncounterTracker {
         }
     }
 
+    public static boolean isBattleActive() {
+        try {
+            ApplicationListener app = Gdx.app != null ? Gdx.app.getApplicationListener() : null;
+            if (!(app instanceof com.monmmo.client.aa)) {
+                return false;
+            }
+            if (!aaBsLookedUp) {
+                aaBsLookedUp = true;
+                try {
+                    Field f = com.monmmo.client.aa.class.getDeclaredField("bs");
+                    f.setAccessible(true);
+                    aaBsField = f;
+                } catch (Throwable ignored) {
+                }
+            }
+            if (aaBsField == null) {
+                return false;
+            }
+            Object bsObj = aaBsField.get(app);
+            return bsObj instanceof x && ((x)bsObj).a() != null;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     /** Polls active wild battle state once per frame; deduplicates per battle & enemy unit ID. */
     public static void pollActiveBattle() {
         try {
