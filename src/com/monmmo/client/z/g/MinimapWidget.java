@@ -69,6 +69,7 @@ public final class MinimapWidget {
     private static volatile com.monmmo.client.z.l.a minimapCardBounds;
     private static volatile com.monmmo.client.z.l.a togglePillBounds;
     private static volatile com.monmmo.client.z.l.a trackerPillBounds;
+    private static volatile com.monmmo.client.z.l.a textPillBounds;
     private static volatile com.monmmo.client.z.l.a encountersCardBounds;
     private static volatile float lastViewportW = 1280.0f;
     private static volatile float lastViewportH = 720.0f;
@@ -200,6 +201,7 @@ public final class MinimapWidget {
         minimapCardBounds = null;
         togglePillBounds = null;
         trackerPillBounds = null;
+        textPillBounds = null;
         encountersCardBounds = null;
         dragMask = 0;
         hoverMask = 0;
@@ -250,6 +252,11 @@ public final class MinimapWidget {
             com.monmmo.client.z.l.a tPill = trackerPillBounds;
             if (tPill != null && tPill.a(uiX, uiY)) {
                 EncounterTracker.toggleWindow();
+                return true;
+            }
+            com.monmmo.client.z.l.a txPill = textPillBounds;
+            if (txPill != null && txPill.a(uiX, uiY)) {
+                EncounterTracker.toggleTextMenu();
                 return true;
             }
             if (!HudLayout.isPinned("minimap")) {
@@ -758,6 +765,18 @@ public final class MinimapWidget {
         float pillH = Math.min(ftrRow1H, subLineH + 4.0f);
         float pillY = ftrRow1Y + (ftrRow1H - pillH) * 0.5f;
         float rightCursor = footerRight;
+
+        // Instant Strings menu toggle pill
+        String txText = "Text";
+        float txW = l2.a(txText, pillScale) + 10.0f;
+        float txX = rightCursor - txW;
+        com.monmmo.client.z.l.a txRect = new com.monmmo.client.z.l.a(txX, pillY, txW, pillH);
+        textPillBounds = txRect;
+        boolean txActive = EncounterTracker.isTextMenuOpen() || HudLayout.isInstantStrings();
+        l2.a(txActive ? BADGE_FILL : CHIP_FILL, txActive ? BADGE_BORDER : VIEW_BORDER, txX, pillY, txW, pillH, 5.0f, 1.0f);
+        l2.c(txActive ? ACCENT_TEXT : MUTED_TEXT, txText, txX + txW * 0.5f, dj.a.a(l2, txRect, pillScale), pillScale);
+        rightCursor = txX - 4.0f;
+        tagReserve += txW + 6.0f;
 
         // Encounter Tracker toggle pill
         String trText = "Tracker";

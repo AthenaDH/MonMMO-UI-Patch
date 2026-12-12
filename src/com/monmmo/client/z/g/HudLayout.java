@@ -54,6 +54,9 @@ public final class HudLayout {
     private static float hoverUiY = -1.0f;
     private static volatile float currentViewportW = 1280.0f;
     private static volatile float currentViewportH = 720.0f;
+    private static boolean instantStringsLoaded = false;
+    private static boolean instantDialogueEnabled = false;
+    private static boolean instantBattleTextEnabled = false;
 
     private HudLayout() {}
 
@@ -112,6 +115,64 @@ public final class HudLayout {
     public static boolean hasPosition(String id) { return panel(id).custom; }
 
     public static a bounds(String id) { return panel(id).bounds; }
+
+    private static void ensureInstantStringsLoaded() {
+        if (!instantStringsLoaded && Gdx.app != null) {
+            instantStringsLoaded = true;
+            if (preferences == null) {
+                preferences = Gdx.app.getPreferences("monmmo-darkglass-hud");
+            }
+            if (preferences != null) {
+                boolean legacy = preferences.getBoolean("instant.strings", false);
+                instantDialogueEnabled = preferences.getBoolean("instant.dialogue", legacy);
+                instantBattleTextEnabled = preferences.getBoolean("instant.battle", legacy);
+            }
+        }
+    }
+
+    public static boolean isInstantDialogue() {
+        ensureInstantStringsLoaded();
+        return instantDialogueEnabled;
+    }
+
+    public static boolean isInstantBattleText() {
+        ensureInstantStringsLoaded();
+        return instantBattleTextEnabled;
+    }
+
+    public static boolean isInstantStrings() {
+        return isInstantDialogue() || isInstantBattleText();
+    }
+
+    public static void setInstantDialogue(boolean enabled) {
+        ensureInstantStringsLoaded();
+        instantDialogueEnabled = enabled;
+        saveInstantStrings();
+    }
+
+    public static void setInstantBattleText(boolean enabled) {
+        ensureInstantStringsLoaded();
+        instantBattleTextEnabled = enabled;
+        saveInstantStrings();
+    }
+
+    public static void setInstantStrings(boolean enabled) {
+        ensureInstantStringsLoaded();
+        instantDialogueEnabled = enabled;
+        instantBattleTextEnabled = enabled;
+        saveInstantStrings();
+    }
+
+    private static void saveInstantStrings() {
+        if (preferences == null && Gdx.app != null) {
+            preferences = Gdx.app.getPreferences("monmmo-darkglass-hud");
+        }
+        if (preferences != null) {
+            preferences.putBoolean("instant.dialogue", instantDialogueEnabled);
+            preferences.putBoolean("instant.battle", instantBattleTextEnabled);
+            preferences.flush();
+        }
+    }
 
     public static float viewportScale() {
         return viewportScale(currentViewportW, currentViewportH);
