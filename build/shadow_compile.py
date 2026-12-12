@@ -63,7 +63,17 @@ MODIFIED_REL = [
     "com/monmmo/client/z/g/bi.java",
     "com/monmmo/client/z/g/EncounterTracker.java",
     "com/monmmo/client/z/b/al.java",
+    "com/monmmo/client/z/g/bo.java",
 ]
+
+# Outer class is rewritten, but these nested classes must come from the client jar (their
+# decompiled source is only a compile-time stand-in), so package_patch.py leaves them out.
+NESTED_FROM_CLIENT = {
+    "com/monmmo/client/z/g/bo$a.class",
+    "com/monmmo/client/z/g/bo$b.class",
+    "com/monmmo/client/z/g/bo$c.class",
+    "com/monmmo/client/z/g/bo$d.class",
+}
 
 
 def remap_internal_path(path: str) -> str:
