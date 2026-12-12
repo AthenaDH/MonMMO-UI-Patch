@@ -1546,7 +1546,7 @@ public final class cc {
         boolean isLead = n == 0 && !bl2;
         boolean isSelected = bl2 && n == this.k();
         boolean isFainted = !jd3.q() && jd3.h() <= 0;
-        boolean isShiny = jd3.s() && !jd3.q();
+        boolean isShiny = jd3.o() && !jd3.q();
         float shinyPulse = isShiny ? (0.5f + 0.5f * (float)Math.sin((System.currentTimeMillis() % 60000L) * 0.0045 + n * 1.1)) : 0.0f;
         Pair mousePair = this.B();
         boolean isHovered = !bl2 && mousePair != null && a2.a(((Number)mousePair.getFirst()).floatValue(), ((Number)mousePair.getSecond()).floatValue());
@@ -1577,7 +1577,7 @@ public final class cc {
         float iconSize = RangesKt.coerceAtLeast((float)Math.min(this.a(44.0f), a2.d() - padY * 2.0f), (float)16.0f);
         float f3 = a2.a() + padX;
         float f4 = a2.b() + (a2.d() - iconSize) / 2.0f;
-        Texture monTex = this.c.a(jd3.d(), jd3.s());
+        Texture monTex = this.c.a(jd3.d(), jd3.o());
         if (isShiny) {
             float cx = f3 + iconSize * 0.5f;
             float cy = f4 + iconSize * 0.5f;
@@ -1690,7 +1690,7 @@ public final class cc {
         }
         jd jd3 = jd2;
         float f2 = this.a(48.0f);
-        l2.a(this.c.a(jd3.d(), jd3.s()), this.p.d() - f2 / 2.0f, this.p.e() - f2 / 2.0f, f2, f2);
+        l2.a(this.c.a(jd3.d(), jd3.o()), this.p.d() - f2 / 2.0f, this.p.e() - f2 / 2.0f, f2, f2);
     }
 
     private final String f(int n) {
