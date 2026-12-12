@@ -178,7 +178,7 @@ public final class dd {
     }
 
     public /* synthetic */ dd(bs bs2, c c2, m m2, Function1 function1, Function0 function0, int n2, DefaultConstructorMarker defaultConstructorMarker) {
-        this(bs2, c2, m2, function1, (n2 & 0x10) != 0 ? (Function0)() -> kotlin.Unit.INSTANCE : function0);
+        this(bs2, c2, m2, function1, (n2 & 0x10) != 0 ? (Function0)() -> Long.valueOf(System.currentTimeMillis()) : function0);
     }
 
     public final c a() {

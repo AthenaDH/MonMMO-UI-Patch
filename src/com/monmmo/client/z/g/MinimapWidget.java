@@ -131,6 +131,10 @@ public final class MinimapWidget {
     private final List<LiveMarker> livePlayers = new ArrayList<LiveMarker>(32);
     private final TextureRegion drawRegion = new TextureRegion();
     private final Color pulseColor = new Color(0.424f, 0.933f, 0.667f, 0.32f);
+    private static final Color EV_YIELD_TEXT = new Color(0.55f, 0.90f, 0.72f, 0.96f);
+    private static volatile com.monmmo.client.z.e.c pokedexCatalog;
+    private static volatile boolean pokedexCatalogInit;
+    private static final Map<Integer, String> evYieldCache = new HashMap<Integer, String>();
 
     private static final class MapMeta {
         final String displayName;
@@ -859,7 +863,7 @@ public final class MinimapWidget {
         float nameScale = fontScale * 0.85f;
         float smallLineH = l2.a(smallScale);
         float headerH = Math.max(14.0f * vScale, smallLineH + 3.0f * vScale);
-        float rowH = Math.max(18.0f * vScale, lineH + 6.0f * vScale);
+        float rowH = Math.max(25.0f * vScale, lineH * 1.85f + 7.0f * vScale);
         int cols = w >= 310.0f * vScale ? 3 : (w >= 195.0f * vScale ? 2 : 1);
         int totalRows = (list.size() + cols - 1) / cols;
 
@@ -919,20 +923,32 @@ public final class MinimapWidget {
                 float textLeft = chipX + 4.0f;
                 Texture icon = tables != null ? tables.a(e.speciesId, false) : null;
                 if (icon != null) {
-                    float iconSz = Math.min(18.0f, rowH - 3.0f);
+                    float iconSz = Math.min(20.0f * vScale, rowH - 4.0f);
                     l2.b(icon, chipX + 3.0f, rowY + (rowH - iconSz) * 0.5f, iconSz, iconSz);
                     textLeft = chipX + iconSz + 5.0f;
                 }
 
                 String sub = formatSub(e);
+                String evText = formatEvYield(e.speciesId);
+                boolean hasEv = !evText.isEmpty();
+                float topBandH = hasEv ? rowH * 0.56f : rowH;
+                float topBandY = hasEv ? (rowY + rowH - topBandH) : rowY;
                 float subW = sub.isEmpty() ? 0.0f : l2.a(sub, smallScale) + 4.0f;
                 float nameMaxW = Math.max(18.0f, (chipX + chipW - 4.0f) - textLeft - subW);
                 String spLabel = l2.a((e.isSurf ? "~ " : "") + e.name, nameMaxW, nameScale);
-                float nameY = dj.a.a(l2, new com.monmmo.client.z.l.a(textLeft, rowY, nameMaxW, rowH), nameScale);
+                float nameY = dj.a.a(l2, new com.monmmo.client.z.l.a(textLeft, topBandY, nameMaxW, topBandH), nameScale);
                 l2.a(e.isSurf ? SURF_BADGE_TEXT : TITLE_TEXT, spLabel, textLeft, nameY, nameScale);
                 if (!sub.isEmpty()) {
-                    float subY = dj.a.a(l2, new com.monmmo.client.z.l.a(chipX, rowY, chipW - 4.0f, rowH), smallScale);
+                    float subY = dj.a.a(l2, new com.monmmo.client.z.l.a(chipX, topBandY, chipW - 4.0f, topBandH), smallScale);
                     l2.b(MUTED_TEXT, sub, chipX + chipW - 4.0f, subY, smallScale);
+                }
+                if (hasEv) {
+                    float evScale = smallScale * 0.90f;
+                    float evBandH = rowH - topBandH + 2.0f * vScale;
+                    float evMaxW = Math.max(18.0f, (chipX + chipW - 4.0f) - textLeft);
+                    String clippedEv = l2.a(evText, evMaxW, evScale);
+                    float evY = dj.a.a(l2, new com.monmmo.client.z.l.a(textLeft, rowY + 1.0f, evMaxW, evBandH), evScale);
+                    l2.a(EV_YIELD_TEXT, clippedEv, textLeft, evY, evScale);
                 }
             }
             curTop = rowY - gap;
@@ -951,6 +967,56 @@ public final class MinimapWidget {
             return lv + "·" + wt;
         }
         return !lv.isEmpty() ? lv : wt;
+    }
+
+    /** Formats EV yield from the bundled Pokédex catalog (e.g. "+1 Spe", "+1 SpA +1 SpD"). */
+    public static String formatEvYield(int speciesId) {
+        if (speciesId <= 0) {
+            return "";
+        }
+        synchronized (evYieldCache) {
+            String cached = evYieldCache.get(speciesId);
+            if (cached != null) {
+                return cached;
+            }
+        }
+        String result = "";
+        try {
+            if (!pokedexCatalogInit) {
+                synchronized (MinimapWidget.class) {
+                    if (!pokedexCatalogInit) {
+                        pokedexCatalogInit = true;
+                        pokedexCatalog = com.monmmo.client.z.e.c.a.a(com.monmmo.client.z.e.c.a, new java.io.File("."), null, null, 6, null);
+                    }
+                }
+            }
+            com.monmmo.client.z.e.c cat = pokedexCatalog;
+            com.monmmo.client.z.e.c.f sp = cat != null ? cat.a(speciesId) : null;
+            Map<?, ?> evMap = sp != null ? sp.i() : null;
+            if (evMap != null && !evMap.isEmpty()) {
+                String[] keys = new String[]{"hp", "atk", "def", "spa", "spd", "spe"};
+                String[] labels = new String[]{"HP", "Atk", "Def", "SpA", "SpD", "Spe"};
+                StringBuilder sb = new StringBuilder();
+                for (int i = 0; i < keys.length; i++) {
+                    Object valObj = evMap.get(keys[i]);
+                    if (valObj instanceof Number) {
+                        int amt = ((Number)valObj).intValue();
+                        if (amt > 0) {
+                            if (sb.length() > 0) {
+                                sb.append(' ');
+                            }
+                            sb.append('+').append(amt).append(' ').append(labels[i]);
+                        }
+                    }
+                }
+                result = sb.toString();
+            }
+        } catch (Throwable ignored) {
+        }
+        synchronized (evYieldCache) {
+            evYieldCache.put(speciesId, result);
+        }
+        return result;
     }
 
     private static m resolveAssetTables() {
