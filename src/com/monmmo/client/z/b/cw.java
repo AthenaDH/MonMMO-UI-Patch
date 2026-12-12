@@ -1908,7 +1908,7 @@ public final class cw {
             float xw = this.a(xt, sub, xCap) + 5.0f * s;
             Color cyan = this.dgColor("bar.xp.fill", "3FC7F5");
             this.dgText(xt, a5.a(), xy + xh / 2.0f + xCap / 2.0f, sub, cyan, 0.0f, 0, xCap);
-            int need = DarkGlassBattle.expToNext();
+            int need = DarkGlassBattle.expToNext(level);
             if (need > 0 && this.d.a("darkglass.exp.toNext", 1.0f) > 0.0f) {
                 // "1,234 to Lv. 34" in the numbers column
                 String nt = String.format(java.util.Locale.ROOT, "%,d", need) + " to Lv. " + (level + 1);
