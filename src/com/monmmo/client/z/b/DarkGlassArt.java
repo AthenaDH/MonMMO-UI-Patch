@@ -154,6 +154,20 @@ public final class DarkGlassArt {
         fill(batch, white, Color.WHITE, 0.22f, x + px, y + h - px - sheen, fw, sheen);
     }
 
+    /** Status colours shared by the HP-plate badges and the party cards. */
+    public static Color statusColor(String code) {
+        switch (code == null ? "" : code.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "BRN": return Color.valueOf("E8642C");
+            case "FRZ": return Color.valueOf("3FA8DC");
+            case "SLP": return Color.valueOf("7C8299");
+            case "PAR": return Color.valueOf("D9A81E");
+            case "PSN": return Color.valueOf("9B4FC4");
+            case "TOX": return Color.valueOf("6B2496");
+            case "FNT": return Color.valueOf("B83A3A");
+            default: return Color.valueOf("76787E");
+        }
+    }
+
     public static Color hpColor(float frac) {
         return frac > 0.5f ? HP_GREEN : (frac > 0.2f ? HP_ORANGE : HP_RED);
     }
