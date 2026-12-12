@@ -207,8 +207,8 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             call(cw, cwT, "a", win, 2.0f);
             float s = (Float) call(cw, cwT, "b");
             // enemy + self boxes
-            call(cw, cwT, "a", false, 1.0f, "Growlithe", 22, 60.0f, 60, 60, "", null, true, 1, null, Collections.emptyList(), false, 0);
-            call(cw, cwT, "a", true, 1.0f, "Krokorok *", 33, 72.0f, 72, 93, "", Float.valueOf(0.12f), false, 1, null, Collections.emptyList(), false, 0);
+            call(cw, cwT, "a", false, 1.0f, "Growlithe", 22, 60.0f, 60, 60, "PAR", null, true, 1, null, Collections.emptyList(), false, 0);
+            call(cw, cwT, "a", true, 1.0f, "Krokorok *", 33, 72.0f, 72, 93, "BRN", Float.valueOf(0.12f), false, 1, null, Collections.emptyList(), false, 0);
             call(cw, cwT, "a", Arrays.asList(0, 0, 1, 3, 3, 3), (List) null);
             boolean moves = shot == 1;
             if (shot >= 6) {

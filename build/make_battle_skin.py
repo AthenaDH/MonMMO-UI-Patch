@@ -87,6 +87,7 @@ def main():
     save(plate((26, 11), 4, hex_rgba("8058C8"), hex_rgba("6444A8"), hex_rgba("B89AF0"), 1), "chip-purple")
     icons()
     star()
+    status_icons()
 
 
 ICON_U = 24      # canvas px per icon-design px (the designs are on a 16-unit grid)
@@ -164,6 +165,65 @@ def bag_art(S=1024):
     sd.rounded_rectangle((7.4*u, 18*u, 8.4*u, 25*u), 0.5*u, fill=(255,255,255,45))
     img.alpha_composite(sheen.filter(ImageFilter.GaussianBlur(u*0.25)))
     return img
+
+
+def status_icons():
+    """64 px status glyphs (white-rimmed, drawn on the coloured status pill)."""
+    import math
+    S = 64 * SS
+    def canvas():
+        return Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    u = S / 16.0
+    ink = hex_rgba("1A1408")
+    # burn: flame
+    img = canvas(); d = ImageDraw.Draw(img)
+    outer = [(8, 1), (11.5, 6), (13, 10), (11.5, 14), (8, 15.2), (4.5, 14), (3, 10), (4.5, 6.5), (6, 8.5)]
+    d.polygon([(x * u, y * u) for x, y in outer], fill=hex_rgba("FFF4E0"))
+    inner = [(8, 3.2), (10.6, 7), (11.6, 10.2), (10.4, 13.2), (8, 14), (5.6, 13.2), (4.4, 10.4), (5.4, 8), (6.4, 9.6)]
+    d.polygon([(x * u, y * u) for x, y in inner], fill=hex_rgba("FF7A2E"))
+    core = [(8, 8), (9.6, 10.4), (9.6, 12.4), (8, 13.2), (6.4, 12.4), (6.4, 10.6)]
+    d.polygon([(x * u, y * u) for x, y in core], fill=hex_rgba("FFD34A"))
+    save(img.resize((64, 64), Image.LANCZOS), "status-brn")
+    # freeze: snowflake
+    img = canvas(); d = ImageDraw.Draw(img)
+    c = 8 * u
+    for k in range(3):
+        a = k * math.pi / 3
+        dx, dy = math.cos(a) * 6.4 * u, math.sin(a) * 6.4 * u
+        d.line((c - dx, c - dy, c + dx, c + dy), fill=hex_rgba("FFFFFF"), width=int(1.5 * u))
+        for sgn in (-1, 1):
+            bx, by = c + sgn * dx * 0.62, c + sgn * dy * 0.62
+            for t in (-1, 1):
+                b = a + t * math.pi / 4 + (math.pi if sgn < 0 else 0)
+                d.line((bx, by, bx + math.cos(b) * 2.2 * u, by + math.sin(b) * 2.2 * u), fill=hex_rgba("FFFFFF"), width=int(1.1 * u))
+    d.ellipse((c - 1.4 * u, c - 1.4 * u, c + 1.4 * u, c + 1.4 * u), fill=hex_rgba("CFF2FF"))
+    save(img.resize((64, 64), Image.LANCZOS), "status-frz")
+    # sleep: z z Z
+    img = canvas(); d = ImageDraw.Draw(img)
+    for (x, y, sz) in ((0.8, 9.4, 5.2), (7.2, 5.4, 3.8), (12.0, 2.0, 2.8)):
+        w = int(max(1, 1.1 * u * sz / 5))
+        pts = [(x * u, y * u), ((x + sz) * u, y * u), (x * u, (y + sz) * u), ((x + sz) * u, (y + sz) * u)]
+        d.line(pts, fill=hex_rgba("FFFFFF"), width=w, joint="curve")
+    save(img.resize((64, 64), Image.LANCZOS), "status-slp")
+    # paralysis: lightning bolt
+    img = canvas(); d = ImageDraw.Draw(img)
+    bolt = [(9.5, 0.8), (3.5, 9), (7.6, 9), (6, 15.2), (12.6, 6.4), (8.4, 6.4), (10.6, 0.8)]
+    d.polygon([(x * u, y * u) for x, y in bolt], fill=hex_rgba("2A2108"))
+    bolt2 = [(9.2, 2), (4.8, 8.2), (8.6, 8.2), (7.2, 13.4), (11.4, 7.2), (7.6, 7.2), (9.9, 2)]
+    d.polygon([(x * u, y * u) for x, y in bolt2], fill=hex_rgba("FFFFFF"))
+    save(img.resize((64, 64), Image.LANCZOS), "status-par")
+    # poison: droplet with bubbles; toxic: skull-ish droplet with a dark core
+    for name, core in (("status-psn", None), ("status-tox", "4A1A6A")):
+        img = canvas(); d = ImageDraw.Draw(img)
+        d.polygon([(8 * u, 1.2 * u), (12.6 * u, 8.6 * u), (3.4 * u, 8.6 * u)], fill=hex_rgba("FFFFFF"))
+        d.ellipse((3.2 * u, 5.4 * u, 12.8 * u, 15 * u), fill=hex_rgba("FFFFFF"))
+        if core:
+            d.ellipse((5 * u, 8 * u, 7.4 * u, 10.6 * u), fill=hex_rgba(core))
+            d.ellipse((8.6 * u, 8 * u, 11 * u, 10.6 * u), fill=hex_rgba(core))
+            d.rectangle((6.4 * u, 12 * u, 9.6 * u, 13 * u), fill=hex_rgba(core))
+        else:
+            d.ellipse((5.2 * u, 9 * u, 7.6 * u, 11.4 * u), fill=hex_rgba("E9D6FF"))
+        save(img.resize((64, 64), Image.LANCZOS), name)
 
 
 def star():

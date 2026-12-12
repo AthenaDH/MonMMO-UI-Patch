@@ -263,7 +263,11 @@ public final class at {
         float left = x + 38.0f;
         float right = x + CW - 6.0f;
         String lv = "Lv. " + mon.b();
-        String name = fit(font, m, mon.a(), right - left - 9.0f, 7.5f);
+        String status = this.a(mon);
+        Texture glyph = status == null ? null : DarkGlassArt.texture("status-" + status.toLowerCase(java.util.Locale.ROOT));
+        float gw = glyph != null ? 7.0f : 0.0f;
+        float pw = status == null ? 0.0f : width(font, m, status, 5.5f) + 6.0f + gw;
+        String name = fit(font, m, mon.a(), right - left - 9.0f - (pw > 0.0f ? pw + 3.0f : 0.0f), 7.5f);
         text(sb, font, m, name, left, y + 6.0f, 7.5f, ink);
         String sym = mon.i() == 0 ? "\u2642" : (mon.i() == 1 ? "\u2640" : null);
         if (sym != null && font.a(sym)) {
@@ -273,13 +277,11 @@ public final class at {
         com.monmmo.client.z.l.a bar = m.a(left, y + 18.0f, right - left, 4.0f);
         DarkGlassArt.bar(sb, white, bar.a(), bar.b(), bar.c(), bar.d(), frac, DarkGlassArt.hpColor(frac), Math.max(1.0f, Math.round(m.a() * 0.5f)));
         text(sb, font, m, lv, left, y + 26.0f, 6.5f, fainted ? DarkGlassArt.FAINT : DarkGlassArt.GOLD);
-        String status = this.a(mon);
         if (status != null) {
-            float px0 = left + width(font, m, lv, 6.5f) + 4.0f;
-            float pw = width(font, m, status, 5.5f) + 6.0f;
-            Color pill = com.monmmo.client.z.b.t.a.a(status);
-            fill(sb, white, m, pill, 0.95f * alpha + 0.05f, px0, y + 25.0f, pw, 8.0f);
-            text(sb, font, m, status, px0 + 3.0f, y + 26.5f, 5.5f, DarkGlassArt.INK);
+            float px0 = right - pw;
+            fill(sb, white, m, DarkGlassArt.statusColor(status), 0.95f * alpha + 0.05f, px0, y + 5.0f, pw, 8.0f);
+            icon(sb, m, glyph, px0 + 1.5f, y + 5.5f, 7.0f, 1.0f);
+            text(sb, font, m, status, px0 + 3.0f + gw, y + 6.5f, 5.5f, DarkGlassArt.INK);
         }
         textRight(sb, font, m, this.c(mon).replace("/", " / "), right, y + 26.0f, 6.5f, ink);
     }

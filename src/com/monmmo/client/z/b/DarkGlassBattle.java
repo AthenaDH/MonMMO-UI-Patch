@@ -24,7 +24,11 @@ public final class DarkGlassBattle {
     private static Method wild;         // ao.p()
     private static Method duel;         // ao.t()
     private static Method active;       // ao$e.l() : ab.ao$d (the mon on the field)
-    private static Method toNext;       // x.j(ab.ao$d) : int  (exp still needed for the next level)
+    private static Field dexField;      // x.e : ab.jc   (species lookup)
+    private static Field dataField;     // x.c : z.m     (game data; .e() is the growth table ab.fc)
+    private static Method levelOf;      // x.a(ab.ao$d, ab.jd) : int  (the mon's level)
+    private static Method monId;        // ao$d.a() : long
+    private static Method monExp;       // ao$d.c() : int  (total exp)
 
     /** Offscreen render harness only: stand-ins for a live battle. */
     public static List fakeOurs;
@@ -67,8 +71,15 @@ public final class DarkGlassBattle {
                 wild = ao.getMethod("p");
                 duel = ao.getMethod("t");
                 active = side.getMethod("l");
-                toNext = xc.getDeclaredMethod("j", Class.forName(PKG + ".ab.ao$d"));
-                toNext.setAccessible(true);
+                Class<?> mon = Class.forName(PKG + ".ab.ao$d");
+                dexField = xc.getDeclaredField("e");
+                dexField.setAccessible(true);
+                dataField = xc.getDeclaredField("c");
+                dataField.setAccessible(true);
+                levelOf = xc.getDeclaredMethod("a", mon, Class.forName(PKG + ".ab.jd"));
+                levelOf.setAccessible(true);
+                monId = mon.getMethod("a");
+                monExp = mon.getMethod("c");
             }
             return x;
         } catch (Throwable t) {
@@ -107,7 +118,33 @@ public final class DarkGlassBattle {
             Object ao = battleField.get(x);
             Object side = ao == null ? null : ours.invoke(ao);
             Object mon = side == null ? null : active.invoke(side);
-            return mon == null ? -1 : ((Number)toNext.invoke(x, mon)).intValue();
+            if (mon == null) {
+                return -1;
+            }
+            Object dex = dexField.get(x);
+            Object species = dex.getClass().getMethod("a", long.class).invoke(dex, monId.invoke(mon));
+            if (species == null) {
+                return -1;
+            }
+            int growth = ((Number)species.getClass().getMethod("d").invoke(species)).intValue();
+            int level = ((Number)levelOf.invoke(x, mon, species)).intValue();
+            int exp = ((Number)monExp.invoke(mon)).intValue();
+            Object data = dataField.get(x);
+            Object table = data.getClass().getMethod("e").invoke(data);
+            Method at = table.getClass().getMethod("a", int.class, int.class); // total exp at a level
+            // the table may be indexed from level 0 or 1: take the pair that brackets our exp
+            for (int off = 1; off >= 0; --off) {
+                Object lo = at.invoke(table, growth, level + off - 1);
+                Object hi = at.invoke(table, growth, level + off);
+                if (lo instanceof Number && hi instanceof Number) {
+                    int l = ((Number)lo).intValue();
+                    int h = ((Number)hi).intValue();
+                    if (h > l && exp >= l && exp < h) {
+                        return h - exp;
+                    }
+                }
+            }
+            return -1;
         } catch (Throwable t) {
             return -1;
         }

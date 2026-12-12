@@ -1778,6 +1778,40 @@ public final class cw {
         }
     }
 
+    /** Status badge (icon + word on the status colour), right-aligned at `right`, bottom at y. */
+    private final void dgStatus(String code, float right, float y, float h) {
+        float s = this.i;
+        String k = code.trim().toUpperCase(Locale.ROOT);
+        String word;
+        String hex;
+        switch (k) {
+            case "BRN" -> { word = "Burned"; hex = "E8642C"; }
+            case "FRZ" -> { word = "Frozen"; hex = "3FA8DC"; }
+            case "SLP" -> { word = "Asleep"; hex = "7C8299"; }
+            case "PAR" -> { word = "Paralyzed"; hex = "D9A81E"; }
+            case "PSN" -> { word = "Poisoned"; hex = "9B4FC4"; }
+            case "TOX" -> { word = "Badly poisoned"; hex = "6B2496"; }
+            case "FNT" -> { word = "Fainted"; hex = "B83A3A"; }
+            default -> { word = k; hex = "76787E"; }
+        }
+        Color fill = this.dgColor("darkglass.status." + k.toLowerCase(Locale.ROOT), hex);
+        String font = this.a("action.subtitle.font", "subtitle");
+        float cap = h * 0.5f;
+        float icon = h - 4.0f * s;
+        Texture tex = this.d.b("status-" + k.toLowerCase(Locale.ROOT));
+        float w = this.a(word, font, cap) + (tex != null ? icon + 4.0f * s : 0.0f) + 12.0f * s;
+        com.monmmo.client.z.l.a r = new com.monmmo.client.z.l.a((float)MathKt.roundToInt((float)(right - w)), (float)MathKt.roundToInt((float)y), (float)MathKt.roundToInt((float)w), (float)MathKt.roundToInt((float)h));
+        this.dgPlate(r, "darkglass.chip", "type-pill");
+        this.a(new com.monmmo.client.z.l.a(r.a() + 1.0f, r.b() + 1.0f, r.c() - 2.0f, r.d() - 2.0f), fill, 0.92f);
+        float tx = r.a() + 6.0f * s;
+        if (tex != null) {
+            this.b.setColor(Color.WHITE);
+            this.b.draw(tex, (float)MathKt.roundToInt((float)tx), (float)MathKt.roundToInt((float)(r.b() + (h - icon) / 2.0f)), icon, icon);
+            tx += icon + 4.0f * s;
+        }
+        this.dgText(word, tx, r.b() + (h + cap) / 2.0f, font, Color.WHITE, 0.0f, 0, cap);
+    }
+
     /** "Turn N" pill, top centre of the battle window. */
     private final void dgTurn() {
         int turn = DarkGlassBattle.turn();
@@ -1806,7 +1840,8 @@ public final class cw {
         float xpH = full ? (this.d.a("bar.xp.height", 5.0f) + this.d.a("box.labelGap", 2.0f) + 2.0f) * s : 0.0f;
         List party = DarkGlassBattle.slots(self);
         float ball = this.d.a("darkglass.party.ball", 14.0f) * s;
-        float rowH = party != null && !party.isEmpty() ? ball + 4.0f * s : 0.0f;
+        boolean hasStatus = status.length() > 0 && this.d.a("darkglass.status.badge", 1.0f) > 0.0f;
+        float rowH = party != null && !party.isEmpty() || hasStatus ? ball + 4.0f * s : 0.0f;
         if (self && rowH > 0.0f) {
             // keep the plate's bottom edge where it was: grow upward for our side
             a5 = new com.monmmo.client.z.l.a(a5.a(), a5.b() + rowH, a5.c(), a5.d());
@@ -1885,14 +1920,17 @@ public final class cw {
                 this.dgBar(new com.monmmo.client.z.l.a(a5.a() + xw, (float)MathKt.roundToInt((float)xy), a5.c() - xw - numW, xh), xp != null ? xp.floatValue() : 0.0f, cyan);
             }
         }
-        if (rowH > 0.0f) {
+        if (rowH > 0.0f && party != null && !party.isEmpty()) {
             this.dgParty(party, a5.a(), plate.b() + padY, ball);
+        }
+        if (hasStatus) {
+            this.dgStatus(status, a5.f(), plate.b() + padY - 1.0f * s, ball + 2.0f * s);
         }
         if (!self) {
             this.dgTurn();
         }
         com.monmmo.client.z.l.a side = null;
-        if (status.length() > 0) {
+        if (status.length() > 0 && !hasStatus) {
             side = cx.a.f(plate, s, this.d, self);
             this.c(side, status);
         } else if (caught && !self) {
