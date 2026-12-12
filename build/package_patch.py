@@ -6,6 +6,8 @@ import struct
 import zipfile
 from pathlib import Path
 
+from shadow_compile import NESTED_FROM_CLIENT
+
 WS = Path(r"c:\Users\Harun\Desktop\MonMMO 0.2.222 UI Source")
 SHADOW_OUT = WS / "build" / "shadow-out"
 CLIENT_JAR = Path(r"C:\Users\Harun\AppData\Local\MonMMO\game\MonMMO\app\client-0.2.222.jar")
@@ -168,6 +170,8 @@ def main():
                 fpath = Path(root) / fname
                 rel = fpath.relative_to(SHADOW_OUT).as_posix()
                 unsh_rel = rel.replace("_p/", "/").replace("ak$c$c_", "ak$c$c").replace("l$b$b_", "l$b$b").replace("bh$a$a_", "bh$a$a").replace("aq$b$b_", "aq$b$b").replace("bl$b$b_", "bl$b$b")
+                if unsh_rel in NESTED_FROM_CLIENT:
+                    continue
                 is_n = unsh_rel == "com/monmmo/client/z/h/n.class"
                 patched = unshadow_classfile(fpath.read_bytes(), rename_n_enum=is_n)
                 zout.writestr(unsh_rel, patched)
