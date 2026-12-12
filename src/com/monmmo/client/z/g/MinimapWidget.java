@@ -131,6 +131,10 @@ public final class MinimapWidget {
     private final List<LiveMarker> livePlayers = new ArrayList<LiveMarker>(32);
     private final TextureRegion drawRegion = new TextureRegion();
     private final Color pulseColor = new Color(0.424f, 0.933f, 0.667f, 0.32f);
+    private String smoothMapKey = "";
+    private float smoothTileX;
+    private float smoothTileY;
+    private boolean hasSmoothPos;
     private static final Color EV_YIELD_TEXT = new Color(0.55f, 0.90f, 0.72f, 0.96f);
     private static volatile com.monmmo.client.z.e.c pokedexCatalog;
     private static volatile boolean pokedexCatalogInit;
@@ -556,9 +560,30 @@ public final class MinimapWidget {
                 viewH = Math.min(meta.heightTiles, Math.max(Math.min(meta.heightTiles, 18.0f), viewW / boxAspect));
             }
         }
+        if (readout.h()) {
+            float targetX = (float)readout.f();
+            float targetY = (float)readout.g();
+            if (!this.hasSmoothPos || !key.equals(this.smoothMapKey)
+                    || Math.abs(targetX - this.smoothTileX) > 4.0f
+                    || Math.abs(targetY - this.smoothTileY) > 4.0f) {
+                this.smoothTileX = targetX;
+                this.smoothTileY = targetY;
+                this.smoothMapKey = key;
+                this.hasSmoothPos = true;
+            } else {
+                float dt = (Gdx.graphics != null && Gdx.graphics.getDeltaTime() > 0.0f)
+                    ? Math.min(0.1f, Gdx.graphics.getDeltaTime()) : (1.0f / 60.0f);
+                float alpha = 1.0f - (float)Math.exp(-dt * 14.0f);
+                this.smoothTileX += (targetX - this.smoothTileX) * alpha;
+                this.smoothTileY += (targetY - this.smoothTileY) * alpha;
+            }
+        } else {
+            this.hasSmoothPos = false;
+        }
+
         if (cropped && (viewW < meta.widthTiles - 0.01f || viewH < meta.heightTiles - 0.01f)) {
-            float focusX = readout.h() ? ((float)readout.f() + 0.5f) : (meta.widthTiles * 0.5f);
-            float focusY = readout.h() ? ((float)readout.g() + 0.5f) : (meta.heightTiles * 0.5f);
+            float focusX = readout.h() ? (this.smoothTileX + 0.5f) : (meta.widthTiles * 0.5f);
+            float focusY = readout.h() ? (this.smoothTileY + 0.5f) : (meta.heightTiles * 0.5f);
             viewLeft = RangesKt.coerceIn(focusX - viewW * 0.5f, 0.0f, Math.max(0.0f, meta.widthTiles - viewW));
             viewTop = RangesKt.coerceIn(focusY - viewH * 0.5f, 0.0f, Math.max(0.0f, meta.heightTiles - viewH));
         } else {
@@ -609,14 +634,12 @@ public final class MinimapWidget {
         float imgY = viewY + (canvasH - imgH) * 0.5f;
 
         if (cropped) {
-            int texW = tex.getWidth();
-            int texH = tex.getHeight();
-            int px = RangesKt.coerceIn(Math.round(viewLeft / meta.widthTiles * texW), 0, Math.max(0, texW - 2));
-            int py = RangesKt.coerceIn(Math.round(viewTop / meta.heightTiles * texH), 0, Math.max(0, texH - 2));
-            int pw = RangesKt.coerceIn(Math.round(viewW / meta.widthTiles * texW), 2, texW - px);
-            int ph = RangesKt.coerceIn(Math.round(viewH / meta.heightTiles * texH), 2, texH - py);
+            float u1 = RangesKt.coerceIn(viewLeft / meta.widthTiles, 0.0f, 1.0f);
+            float v1 = RangesKt.coerceIn(viewTop / meta.heightTiles, 0.0f, 1.0f);
+            float u2 = RangesKt.coerceIn((viewLeft + viewW) / meta.widthTiles, 0.0f, 1.0f);
+            float v2 = RangesKt.coerceIn((viewTop + viewH) / meta.heightTiles, 0.0f, 1.0f);
             this.drawRegion.setTexture(tex);
-            this.drawRegion.setRegion(px, py, pw, ph);
+            this.drawRegion.setRegion(u1, v1, u2, v2);
         } else {
             this.drawRegion.setTexture(tex);
             this.drawRegion.setRegion(0, 0, tex.getWidth(), tex.getHeight());
@@ -697,8 +720,8 @@ public final class MinimapWidget {
 
         // Live player position marker
         if (readout.h()) {
-            float u = RangesKt.coerceIn(((float)readout.f() + 0.5f - viewLeft) / viewW, 0.0f, 1.0f);
-            float vTop = RangesKt.coerceIn(((float)readout.g() + 0.5f - viewTop) / viewH, 0.0f, 1.0f);
+            float u = RangesKt.coerceIn((this.smoothTileX + 0.5f - viewLeft) / viewW, 0.0f, 1.0f);
+            float vTop = RangesKt.coerceIn((this.smoothTileY + 0.5f - viewTop) / viewH, 0.0f, 1.0f);
             float playerX = imgX + u * imgW;
             float playerY = imgY + (1.0f - vTop) * imgH;
             double phase = 0.5 + 0.5 * Math.sin((double)(System.currentTimeMillis() % 6283L) * 0.005);
