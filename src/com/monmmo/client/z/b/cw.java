@@ -738,6 +738,9 @@ public final class cw {
     public final void a(com.monmmo.client.z.l.a a2, List list, boolean bl2, List list2) {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
         Intrinsics.checkNotNullParameter((Object)list, (String)"");
+        if (this.dg()) {
+            return; // Dark Glass draws both parties inside the HP plates (dgParty)
+        }
         if (list2 != null) {
             float f2 = cx.a.a(this.i);
             com.monmmo.client.z.l.a a3 = cx.a.e(a2, f2, this.d, bl2);
@@ -1749,15 +1752,66 @@ public final class cw {
     /** HP box as one glass plate: centred "Name (gender) Lv. N", HP row with numbers, EXP row. */
     private String dgSelfName;
 
+    /** One ball per party slot: full, status (amber dot), fainted (dim grey), empty (faint ring). */
+    private final void dgParty(List party, float x, float y, float size) {
+        Texture tex = this.d.b("cmd-pokemon");
+        float gap = 3.0f * this.i;
+        float bx = x;
+        for (Object o : CollectionsKt.take((Iterable)party, (int)6)) {
+            int st = o instanceof Number ? ((Number)o).intValue() : 0;
+            float px = (float)MathKt.roundToInt((float)bx);
+            float py = (float)MathKt.roundToInt((float)y);
+            if (tex != null) {
+                switch (st) {
+                    case 3 -> this.b.setColor(1.0f, 1.0f, 1.0f, 0.18f);
+                    case 2 -> this.b.setColor(0.45f, 0.45f, 0.5f, 0.75f);
+                    default -> this.b.setColor(Color.WHITE);
+                }
+                this.b.draw(tex, px, py, size, size);
+                this.b.setColor(Color.WHITE);
+            }
+            if (st == 1) {
+                float dot = Math.max(2.0f, size * 0.38f);
+                this.a(new com.monmmo.client.z.l.a(px + size - dot * 0.8f, py, dot, dot), this.dgColor("darkglass.party.status", "F2B33D"), 1.0f);
+            }
+            bx += size + gap;
+        }
+    }
+
+    /** "Turn N" pill, top centre of the battle window. */
+    private final void dgTurn() {
+        int turn = DarkGlassBattle.turn();
+        if (turn <= 0 || this.d.a("darkglass.turn.show", 1.0f) <= 0.0f) {
+            return;
+        }
+        float s = this.i;
+        String font = this.a("action.subtitle.font", "subtitle");
+        float cap = 8.5f * s;
+        String label = "Turn " + turn;
+        float w = this.a(label, font, cap) + 22.0f * s;
+        float h = 17.0f * s;
+        com.monmmo.client.z.l.a r = new com.monmmo.client.z.l.a((float)MathKt.roundToInt((float)(this.h.a() + (this.h.c() - w) / 2.0f)), (float)MathKt.roundToInt((float)(this.h.e() - h - 7.0f * s)), (float)MathKt.roundToInt((float)w), (float)MathKt.roundToInt((float)h));
+        this.dgPlate(r, "darkglass.plate", "glass-plate");
+        this.dgText(label, r.a() + r.c() / 2.0f, r.b() + (r.d() + cap) / 2.0f, font, this.dgColor("darkglass.ink.gold", "E9C46A"), 0.0f, 1, cap);
+    }
+
     private final com.monmmo.client.z.l.a dgBox(com.monmmo.client.z.l.a a5, boolean self, String name, int level, float hpShown, int hpCur, int hpMax, String status, Float xp, boolean caught, int gender, Texture texture, List chips, boolean slim) {
         float s = this.i;
+        com.monmmo.client.z.l.a given = a5;
         float padX = this.d.a("darkglass.plate.padX", 9.0f) * s;
         float padY = this.d.a("darkglass.plate.padY", 5.0f) * s;
         float gap = this.d.a("box.labelGap", 2.0f) * s;
         float band = this.d.a("box.labelBand", 15.0f) * s;
         boolean full = self && !slim;
         float xpH = full ? (this.d.a("bar.xp.height", 5.0f) + this.d.a("box.labelGap", 2.0f) + 2.0f) * s : 0.0f;
-        com.monmmo.client.z.l.a plate = new com.monmmo.client.z.l.a(a5.a() - padX, a5.b() - xpH - padY, a5.c() + 2.0f * padX, a5.d() + gap + band + xpH + 2.0f * padY);
+        List party = DarkGlassBattle.slots(self);
+        float ball = this.d.a("darkglass.party.ball", 14.0f) * s;
+        float rowH = party != null && !party.isEmpty() ? ball + 4.0f * s : 0.0f;
+        if (self && rowH > 0.0f) {
+            // keep the plate's bottom edge where it was: grow upward for our side
+            a5 = new com.monmmo.client.z.l.a(a5.a(), a5.b() + rowH, a5.c(), a5.d());
+        }
+        com.monmmo.client.z.l.a plate = new com.monmmo.client.z.l.a(a5.a() - padX, a5.b() - xpH - rowH - padY, a5.c() + 2.0f * padX, a5.d() + gap + band + xpH + rowH + 2.0f * padY);
         this.dgPlate(plate, "darkglass.plate", "glass-plate");
         // name line
         String font = this.a("box.name.font", "title");
@@ -1821,6 +1875,12 @@ public final class cw {
             this.dgText(xt, a5.a(), xy + xh / 2.0f + xCap / 2.0f, sub, cyan, 0.0f, 0, xCap);
             this.dgBar(new com.monmmo.client.z.l.a(a5.a() + xw, (float)MathKt.roundToInt((float)xy), a5.c() - xw - numW, xh), xp != null ? xp.floatValue() : 0.0f, cyan);
         }
+        if (rowH > 0.0f) {
+            this.dgParty(party, a5.a(), plate.b() + padY, ball);
+        }
+        if (!self) {
+            this.dgTurn();
+        }
         com.monmmo.client.z.l.a side = null;
         if (status.length() > 0) {
             side = cx.a.f(plate, s, this.d, self);
@@ -1830,7 +1890,7 @@ public final class cw {
             this.a(side, texture);
         }
         this.a(plate, chips, self, cx.a.a(side, s));
-        return a5;
+        return given;
     }
 
     public static final class a {
