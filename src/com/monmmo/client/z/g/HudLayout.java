@@ -57,6 +57,7 @@ public final class HudLayout {
     private static boolean instantStringsLoaded = false;
     private static boolean instantDialogueEnabled = false;
     private static boolean instantBattleTextEnabled = false;
+    private static boolean autoTalkEnabled = false;
 
     private HudLayout() {}
 
@@ -126,6 +127,7 @@ public final class HudLayout {
                 boolean legacy = preferences.getBoolean("instant.strings", false);
                 instantDialogueEnabled = preferences.getBoolean("instant.dialogue", legacy);
                 instantBattleTextEnabled = preferences.getBoolean("instant.battle", legacy);
+                autoTalkEnabled = preferences.getBoolean("instant.autotalk", false);
             }
         }
     }
@@ -140,8 +142,13 @@ public final class HudLayout {
         return instantBattleTextEnabled;
     }
 
+    public static boolean isAutoTalk() {
+        ensureInstantStringsLoaded();
+        return autoTalkEnabled;
+    }
+
     public static boolean isInstantStrings() {
-        return isInstantDialogue() || isInstantBattleText();
+        return isInstantDialogue() || isInstantBattleText() || isAutoTalk();
     }
 
     public static void setInstantDialogue(boolean enabled) {
@@ -156,10 +163,23 @@ public final class HudLayout {
         saveInstantStrings();
     }
 
+    public static void setAutoTalk(boolean enabled) {
+        ensureInstantStringsLoaded();
+        autoTalkEnabled = enabled;
+        if (enabled) {
+            instantDialogueEnabled = true;
+            instantBattleTextEnabled = true;
+        }
+        saveInstantStrings();
+    }
+
     public static void setInstantStrings(boolean enabled) {
         ensureInstantStringsLoaded();
         instantDialogueEnabled = enabled;
         instantBattleTextEnabled = enabled;
+        if (!enabled) {
+            autoTalkEnabled = false;
+        }
         saveInstantStrings();
     }
 
@@ -170,6 +190,7 @@ public final class HudLayout {
         if (preferences != null) {
             preferences.putBoolean("instant.dialogue", instantDialogueEnabled);
             preferences.putBoolean("instant.battle", instantBattleTextEnabled);
+            preferences.putBoolean("instant.autotalk", autoTalkEnabled);
             preferences.flush();
         }
     }
