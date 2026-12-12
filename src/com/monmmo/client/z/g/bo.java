@@ -1310,11 +1310,10 @@ implements cp {
         this.msg = null;
         this.staleMsg = null;
         this.scroll.b();
-        Function1 onClose = o2 -> {
-            this.a((String)o2);
-            return Unit.INSTANCE;
-        };
-        this.shop.a(onClose);
+        // The shop asks for an item's display name by id (Integer -> String) when it builds
+        // its trade messages, e.g. after a purchase. Not a String callback.
+        Function1 itemName = o2 -> this.items.f(((Number)o2).intValue());
+        this.shop.a(itemName);
         System.out.println((Object)("mart panel (fluidity): OPEN -- " + this.shop.h()));
     }
 
