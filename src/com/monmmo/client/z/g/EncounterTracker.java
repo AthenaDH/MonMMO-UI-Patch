@@ -407,12 +407,11 @@ public final class EncounterTracker {
                 int kindOrd = kindObj instanceof Enum ? ((Enum<?>)kindObj).ordinal() : -1;
                 boolean isPlainText = kindOrd == 0; // TEXT
                 boolean isYesNo = kindOrd == 1;     // YES_NO
-                boolean hasExtra = Boolean.TRUE.equals(coPageHMethod.invoke(page));
                 boolean answered = Boolean.TRUE.equals(coPageAMethod.invoke(page));
                 if (!finished || answered) {
                     return;
                 }
-                if (isPlainText && !hasExtra) {
+                if (isPlainText) {
                     coPageSetCMethod.invoke(page, 1.0f);
                     coAdvanceMethod.invoke(dlg, com.monmmo.d.a.e);
                     continue;
