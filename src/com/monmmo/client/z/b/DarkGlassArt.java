@@ -45,17 +45,56 @@ public final class DarkGlassArt {
         try {
             if (Gdx.files != null && Gdx.files.classpath(DIR + name + ".png").exists()) {
                 t = new Texture(Gdx.files.classpath(DIR + name + ".png"));
-                if (name.startsWith("cmd-")) {
-                    t.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
-                } else {
-                    t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
-                }
+                t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
             }
         } catch (Throwable ignored) {
             t = null;
         }
         TEXTURES.put(name, t);
         return t;
+    }
+
+    /** Any classpath PNG (e.g. the client's own ui/types/smooth/ground.png), cached; null if absent. */
+    public static Texture textureAt(String path) {
+        String key = "@" + path;
+        if (TEXTURES.containsKey(key)) {
+            return TEXTURES.get(key);
+        }
+        Texture t = null;
+        try {
+            if (Gdx.files != null && Gdx.files.classpath(path).exists()) {
+                t = new Texture(Gdx.files.classpath(path));
+                t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            }
+        } catch (Throwable ignored) {
+            t = null;
+        }
+        TEXTURES.put(key, t);
+        return t;
+    }
+
+    /** The client's type logo (a 2:1 badge with the type's name), or null for an unknown type. */
+    public static Texture typeBadge(String type) {
+        if (type == null) {
+            return null;
+        }
+        String k = type.trim().toLowerCase(java.util.Locale.ROOT);
+        if (k.length() == 0) {
+            return null;
+        }
+        return textureAt("ui/types/smooth/" + k + ".png");
+    }
+
+    /** Strips the client's shiny marker ("Name *") off a name; returns null when there is none. */
+    public static String unshiny(String name) {
+        if (name == null) {
+            return null;
+        }
+        String t = name.trim();
+        if (t.endsWith("*")) {
+            return t.substring(0, t.length() - 1).trim();
+        }
+        return null;
     }
 
     public static NinePatch patch(String name) {

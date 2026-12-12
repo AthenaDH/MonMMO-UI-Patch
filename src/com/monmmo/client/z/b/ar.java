@@ -49,12 +49,12 @@ public final class ar {
     }
 
     private final com.monmmo.client.z.l.a a(com.monmmo.client.z.l.a a2, int[] r) {
-        return new at.b(a2).a(r[0], r[1], r[2], r[3]);
+        return new at.b(at.dock(a2)).a(r[0], r[1], r[2], r[3]);
     }
 
     public final com.monmmo.client.z.l.a a(com.monmmo.client.z.l.a a2, int n2) {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
-        return new at.b(a2).a(POCKETS[n2][0], POCKETS[n2][1], PW, PH);
+        return new at.b(at.dock(a2)).a(POCKETS[n2][0], POCKETS[n2][1], PW, PH);
     }
 
     public final com.monmmo.client.z.l.a a(com.monmmo.client.z.l.a a2) {
@@ -153,21 +153,23 @@ public final class ar {
         Intrinsics.checkNotNullParameter((Object)c2, (String)"");
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
         Intrinsics.checkNotNullParameter((Object)d2, (String)"");
-        at.b m = new at.b(a2);
+        at.b m = new at.b(at.dock(a2));
         SpriteBatch sb = spriteBatch;
         Texture white = texture;
         sb.begin();
-        DarkGlassArt.fill(sb, white, DarkGlassArt.SHADOW, 0.45f, a2.a(), a2.b(), a2.c(), a2.d());
+        if (!at.docked(a2)) {
+            DarkGlassArt.fill(sb, white, DarkGlassArt.SHADOW, 0.45f, a2.a(), a2.b(), a2.c(), a2.d());
+        }
         plate(sb, white, m, "panel-glass", 3.0f, 3.0f, 250.0f, 186.0f);
         // header: [bag] Bag | prompt
         plate(sb, white, m, "glass-plate", 7.0f, 7.0f, 60.0f, 20.0f);
-        icon(sb, m, DarkGlassArt.texture("cmd-bag"), 11.0f, 9.0f, 16.0f, 1.0f);
+        icon(sb, m, DarkGlassArt.texture("hd-bag"), 11.0f, 9.0f, 16.0f, 1.0f);
         text(sb, c2, m, "Bag", 31.0f, 12.0f, 8.5f, DarkGlassArt.INK);
         vrule(sb, white, m, 73.0f, 10.0f, 24.0f);
         text(sb, c2, m, this.fit(c2, m, d2.b(), 170.0f, 7.5f), 80.0f, 13.0f, 7.5f, DarkGlassArt.INK);
         rule(sb, white, m, 7.0f, 249.0f, 30.0f);
         // left: big bag
-        icon(sb, m, DarkGlassArt.texture("cmd-bag"), 14.0f, 58.0f, 48.0f, 1.0f);
+        icon(sb, m, DarkGlassArt.texture("hd-bag"), 12.0f, 62.0f, 52.0f, 1.0f);
         vrule(sb, white, m, 70.0f, 38.0f, 150.0f);
         String hint = "";
         String x = c2.a("×") ? "×" : "x";
@@ -252,10 +254,7 @@ public final class ar {
         rule(sb, white, m, 7.0f, 249.0f, 158.0f);
         text(sb, c2, m, this.fit(c2, m, hint, 176.0f, 7.5f), 12.0f, 170.0f, 7.5f, DarkGlassArt.INK);
         plate(sb, white, m, "button", BACK[0], BACK[1], BACK[2], BACK[3]);
-        com.monmmo.client.z.l.a disc = m.a(BACK[0] + 6.0f, BACK[1] + 4.0f, 12.0f, 12.0f);
-        DarkGlassArt.icon(sb, DarkGlassArt.texture("back-glyph"), disc.a(), disc.b(), disc.c(), disc.d(), 1.0f);
-        textCentre(sb, c2, m, "B", BACK[0] + 12.0f, BACK[1] + 7.0f, 6.0f, DarkGlassArt.SHADOW);
-        text(sb, c2, m, "Back", BACK[0] + 23.0f, BACK[1] + 6.0f, 8.0f, DarkGlassArt.INK);
+        textCentre(sb, c2, m, "Back", BACK[0] + BACK[2] / 2.0f, BACK[1] + 6.0f, 8.0f, DarkGlassArt.INK);
         sb.end();
     }
 

@@ -86,14 +86,46 @@ def main():
     save(plate((26, 11), 4, hex_rgba("4878D8"), hex_rgba("3560B8"), hex_rgba("90B0F0"), 1), "chip-blue")
     save(plate((26, 11), 4, hex_rgba("8058C8"), hex_rgba("6444A8"), hex_rgba("B89AF0"), 1), "chip-purple")
     icons()
+    star()
+
+
+ICON_U = 24      # canvas px per icon-design px (the designs are on a 16-unit grid)
+ICON_OUT = 64    # cmd-* size: drawn with Linear filtering, so they stay crisp when scaled
+HD_OUT = 160     # hd-* size: the big bag / ball art in the bag and party headers
+
+
+def save_icon(img, name):
+    save(img.resize((ICON_OUT, ICON_OUT), Image.LANCZOS), name)
+    if name in ("cmd-bag", "cmd-pokemon"):
+        save(img.resize((HD_OUT, HD_OUT), Image.LANCZOS), "hd-" + name[4:])
+
+
+def star():
+    """Gold five-point star (shiny marker), with a dark rim so it reads on glass."""
+    import math
+    S = 64 * SS
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    def pts(r_out, r_in):
+        c = S / 2
+        out = []
+        for k in range(10):
+            r = r_out if k % 2 == 0 else r_in
+            a = -math.pi / 2 + k * math.pi / 5
+            out.append((c + r * math.cos(a), c + 2 * SS + r * math.sin(a)))
+        return out
+    d.polygon(pts(S * 0.48, S * 0.21), fill=hex_rgba("1A1408"))
+    d.polygon(pts(S * 0.42, S * 0.18), fill=hex_rgba("F2C14E"))
+    d.polygon(pts(S * 0.30, S * 0.12), fill=hex_rgba("FFE08A"))
+    save(img.resize((64, 64), Image.LANCZOS), "star")
 
 
 def icons():
-    """16x16 command icons, drawn at 4x and reduced: sword, bag, ball, shoe."""
-    S = 16 * SS
+    """Command icons on a 16-unit grid, drawn large and reduced: sword, bag, ball, shoe."""
+    u = ICON_U  # one design unit
+    S = 16 * u
     def canvas():
         return Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    u = SS  # one icon pixel
 
     # Fight: two crossed swords.
     img = canvas(); d = ImageDraw.Draw(img)
@@ -105,16 +137,31 @@ def icons():
         gx, gy = (x1, y1)
         d.line(((gx - 2) * u, (gy + (2 if not flip else 2)) * u, (gx + 2) * u, (gy - 2) * u) if not flip else ((gx - 2) * u, (gy - 2) * u, (gx + 2) * u, (gy + 2) * u), fill=hex_rgba("C9A24A"), width=int(1.6 * u))
         d.ellipse(((gx + (1 if not flip else -2)) * u, (gy + (1 if not flip else 1)) * u, (gx + (2.6 if not flip else -0.4)) * u, (gy + 2.6) * u), fill=hex_rgba("8C5A2B"))
-    save(img.resize((16, 16), Image.LANCZOS), "cmd-fight")
+    save_icon(img, "cmd-fight")
 
-    # Bag: tan backpack with a flap and buckle.
+    # Bag: tan backpack with a carry loop, side pockets, a flap, buckle and a soft sheen.
     img = canvas(); d = ImageDraw.Draw(img)
-    d.rounded_rectangle((5 * u, 1.5 * u, 11 * u, 5 * u), 1.5 * u, outline=hex_rgba("5A3A1E"), width=int(1.2 * u))
-    d.rounded_rectangle((2.5 * u, 4 * u, 13.5 * u, 14.5 * u), 3 * u, fill=hex_rgba("C8893F"), outline=hex_rgba("5A3A1E"), width=int(1 * u))
-    d.rounded_rectangle((3.5 * u, 4.5 * u, 12.5 * u, 8.5 * u), 2 * u, fill=hex_rgba("A86E30"), outline=hex_rgba("5A3A1E"), width=int(0.8 * u))
-    d.rectangle((7.2 * u, 7.5 * u, 8.8 * u, 9.8 * u), fill=hex_rgba("E9C46A"))
-    d.rounded_rectangle((4.5 * u, 10 * u, 11.5 * u, 13.5 * u), 1.5 * u, outline=hex_rgba("7A4E24"), width=int(0.8 * u))
-    save(img.resize((16, 16), Image.LANCZOS), "cmd-bag")
+    ink = hex_rgba("4A2E16")
+    d.rounded_rectangle((5.2 * u, 1.2 * u, 10.8 * u, 5.2 * u), 1.8 * u, outline=ink, width=int(1.1 * u))
+    d.rounded_rectangle((1.4 * u, 7.2 * u, 3.6 * u, 13.2 * u), 1 * u, fill=hex_rgba("A86E30"), outline=ink, width=int(0.7 * u))
+    d.rounded_rectangle((12.4 * u, 7.2 * u, 14.6 * u, 13.2 * u), 1 * u, fill=hex_rgba("A86E30"), outline=ink, width=int(0.7 * u))
+    body = (2.6 * u, 4 * u, 13.4 * u, 14.8 * u)
+    grad = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(grad)
+    for yy in range(int(body[1]), int(body[3])):
+        t = (yy - body[1]) / (body[3] - body[1])
+        gd.line((body[0], yy, body[2], yy), fill=lerp(hex_rgba("E0A55A"), hex_rgba("B0712F"), t))
+    mask = Image.new("L", (S, S), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(body, 3 * u, fill=255)
+    img.paste(grad, (0, 0), mask)
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle(body, 3 * u, outline=ink, width=int(0.8 * u))
+    d.rounded_rectangle((3.4 * u, 4.6 * u, 12.6 * u, 8.8 * u), 2.2 * u, fill=hex_rgba("9C6229"), outline=ink, width=int(0.7 * u))
+    d.line((4.2 * u, 5.4 * u, 11.8 * u, 5.4 * u), fill=hex_rgba("FFFFFF", 0.18), width=int(0.5 * u))
+    d.rounded_rectangle((7 * u, 7.6 * u, 9 * u, 10.2 * u), 0.5 * u, fill=hex_rgba("F2CF72"), outline=ink, width=int(0.4 * u))
+    d.rounded_rectangle((4.6 * u, 10.6 * u, 11.4 * u, 13.8 * u), 1.6 * u, outline=hex_rgba("7A4E24"), width=int(0.6 * u))
+    d.arc((3.4 * u, 5 * u, 7 * u, 14 * u), 170, 230, fill=hex_rgba("FFFFFF", 0.22), width=int(0.6 * u))
+    save_icon(img, "cmd-bag")
 
     # Pokemon: a capture ball.
     img = canvas(); d = ImageDraw.Draw(img)
@@ -125,7 +172,7 @@ def icons():
     d.ellipse((5.6 * u, 5.6 * u, 10.4 * u, 10.4 * u), fill=hex_rgba("1A1D2E"))
     d.ellipse((6.6 * u, 6.6 * u, 9.4 * u, 9.4 * u), fill=hex_rgba("F2F2F6"))
     d.arc((3 * u, 3 * u, 13 * u, 13 * u), 200, 250, fill=hex_rgba("FFFFFF", 0.6), width=int(1 * u))
-    save(img.resize((16, 16), Image.LANCZOS), "cmd-pokemon")
+    save_icon(img, "cmd-pokemon")
 
     # Run: a blue running shoe.
     img = canvas(); d = ImageDraw.Draw(img)
@@ -135,7 +182,7 @@ def icons():
         d.line(((5.5 + k * 1.3) * u, (7 + k * 0.6) * u, (7 + k * 1.3) * u, (6.4 + k * 0.6) * u), fill=hex_rgba("FFFFFF"), width=int(0.8 * u))
     for k in range(3):
         d.line((0.2 * u, (6 + k * 2) * u, (2.2 + k * 0.4) * u, (6 + k * 2) * u), fill=hex_rgba("9FC4F5", 0.8), width=int(0.8 * u))
-    save(img.resize((16, 16), Image.LANCZOS), "cmd-run")
+    save_icon(img, "cmd-run")
 
 
 if __name__ == "__main__":

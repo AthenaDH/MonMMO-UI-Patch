@@ -39,20 +39,40 @@ public final class at {
     private at() {
     }
 
+    /**
+     * DS-style "bottom screen": the bag and party open in the free space under the battle window
+     * (a2 is the battle rectangle) when there is room for it, else over the battle as before.
+     * Every hit rectangle goes through here too, so taps land where the art is.
+     */
+    public static com.monmmo.client.z.l.a dock(com.monmmo.client.z.l.a a2) {
+        // Hangs from just above the battle's bottom strip (unused while a menu is open) down into
+        // the space below the window, keeping clear of the HUD toggle at the screen's foot.
+        float floor = 46.0f;
+        if (a2.b() < 120.0f) {
+            return a2;
+        }
+        float h = a2.b() + a2.d() * 0.18f - floor;
+        return new com.monmmo.client.z.l.a(a2.a(), floor, a2.c(), h);
+    }
+
+    static boolean docked(com.monmmo.client.z.l.a a2) {
+        return at.dock(a2) != a2;
+    }
+
     public final com.monmmo.client.z.l.a a(com.monmmo.client.z.l.a a2) {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
-        return new b(a2).a(PROMPT[0], PROMPT[1], PROMPT[2], PROMPT[3]);
+        return new b(at.dock(a2)).a(PROMPT[0], PROMPT[1], PROMPT[2], PROMPT[3]);
     }
 
     public final com.monmmo.client.z.l.a a(com.monmmo.client.z.l.a a2, int n2) {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
         int[] xy = CARDS[n2];
-        return new b(a2).a(xy[0], xy[1], CW, CH);
+        return new b(at.dock(a2)).a(xy[0], xy[1], CW, CH);
     }
 
     public final com.monmmo.client.z.l.a b(com.monmmo.client.z.l.a a2) {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
-        return new b(a2).a(RETURN[0], RETURN[1], RETURN[2], RETURN[3]);
+        return new b(at.dock(a2)).a(RETURN[0], RETURN[1], RETURN[2], RETURN[3]);
     }
 
     public final String a(t.b b2) {
@@ -79,12 +99,12 @@ public final class at {
 
     public final com.monmmo.client.z.l.a b(com.monmmo.client.z.l.a a2, int n2) {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
-        return new b(a2).a(ROW_X, ROW_Y + (float)n2 * 24.0f, ROW_W, ROW_H);
+        return new b(at.dock(a2)).a(ROW_X, ROW_Y + (float)n2 * 24.0f, ROW_W, ROW_H);
     }
 
     public final com.monmmo.client.z.l.a c(com.monmmo.client.z.l.a a2) {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
-        return new b(a2).a(MENU[0], MENU[1], MENU[2], MENU[3]);
+        return new b(at.dock(a2)).a(MENU[0], MENU[1], MENU[2], MENU[3]);
     }
 
     // ---- drawing helpers (design-space rectangles) -------------------------------------
@@ -152,10 +172,7 @@ public final class at {
 
     private static void backButton(SpriteBatch sb, Texture white, ar.c font, b m) {
         plate(sb, white, m, "button", RETURN[0], RETURN[1], RETURN[2], RETURN[3]);
-        com.monmmo.client.z.l.a disc = m.a(RETURN[0] + 6.0f, RETURN[1] + 4.0f, 12.0f, 12.0f);
-        DarkGlassArt.icon(sb, DarkGlassArt.texture("back-glyph"), disc.a(), disc.b(), disc.c(), disc.d(), 1.0f);
-        textCentre(sb, font, m, "B", RETURN[0] + 12.0f, RETURN[1] + 7.0f, 6.0f, DarkGlassArt.SHADOW);
-        text(sb, font, m, "Back", RETURN[0] + 23.0f, RETURN[1] + 6.0f, 8.0f, DarkGlassArt.INK);
+        textCentre(sb, font, m, "Back", RETURN[0] + RETURN[2] / 2.0f, RETURN[1] + 6.0f, 8.0f, DarkGlassArt.INK);
     }
 
     // ---- the party grid --------------------------------------------------------------
@@ -183,13 +200,15 @@ public final class at {
 
     /** Party grid with any ar.c font (public so the offscreen smoke test can drive it). */
     public final void dgParty(SpriteBatch sb, Texture white, ar.c font, com.monmmo.client.z.l.a a2, List list, int cursor, String prompt, boolean showReturn, boolean backdrop, boolean showPrompt) {
-        b m = new b(a2);
+        b m = new b(at.dock(a2));
         sb.begin();
-        DarkGlassArt.fill(sb, white, DarkGlassArt.SHADOW, backdrop ? 0.45f : 0.25f, a2.a(), a2.b(), a2.c(), a2.d());
+        if (!at.docked(a2)) {
+            DarkGlassArt.fill(sb, white, DarkGlassArt.SHADOW, backdrop ? 0.45f : 0.25f, a2.a(), a2.b(), a2.c(), a2.d());
+        }
         plate(sb, white, m, "panel-glass", 3.0f, 3.0f, 250.0f, 186.0f);
         // header: [ball] Pokémon | prompt
         plate(sb, white, m, "glass-plate", 7.0f, 7.0f, 74.0f, 20.0f);
-        icon(sb, m, DarkGlassArt.texture("cmd-pokemon"), 11.0f, 9.0f, 16.0f, 1.0f);
+        icon(sb, m, DarkGlassArt.texture("hd-pokemon"), 11.0f, 9.0f, 16.0f, 1.0f);
         text(sb, font, m, font.a("Pok\u00e9mon") ? "Pok\u00e9mon" : "Pokemon", 31.0f, 12.0f, 8.5f, DarkGlassArt.INK);
         vrule(sb, white, m, 87.0f, 10.0f, 24.0f);
         if (showPrompt) {
@@ -279,9 +298,10 @@ public final class at {
 
     /** Action menu with any ar.c font (public so the offscreen smoke test can drive it). */
     public final void dgMenu(SpriteBatch sb, Texture white, ar.c font, com.monmmo.client.z.l.a a2, String title, List list, int cursor, boolean firstEnabled) {
-        b m = new b(a2);
+        b m = new b(at.dock(a2));
         sb.begin();
-        DarkGlassArt.fill(sb, white, DarkGlassArt.SHADOW, 0.35f, a2.a(), a2.b(), a2.c(), a2.d());
+        com.monmmo.client.z.l.a dim = m.a(3.0f, 3.0f, 250.0f, 186.0f);
+        DarkGlassArt.fill(sb, white, DarkGlassArt.SHADOW, 0.35f, dim.a(), dim.b(), dim.c(), dim.d());
         plate(sb, white, m, "panel-glass", MENU[0], MENU[1], MENU[2], MENU[3]);
         text(sb, font, m, fit(font, m, title, MENU[2] - 12.0f, 7.0f), MENU[0] + 6.0f, MENU[1] + 7.5f, 7.0f, DarkGlassArt.INK);
         rule(sb, white, m, MENU[0] + 5.0f, MENU[0] + MENU[2] - 5.0f, ROW_Y - 4.0f);
