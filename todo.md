@@ -88,8 +88,11 @@
 
 ## 3. Battle UI, HUD Bars & TCG Battle (To Do)
 
-- [ ] **Main Battle Scene & Command Bar (`Fight / Bag / Pokémon / Run`, Move Cards)** — [`z/b/x.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/b/x.java), [`z/b/ca.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/b/ca.java), [`z/cd.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/cd.java), [`z/g/af.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/g/af.java)
-- [ ] **Battle HP / Level / EXP / Status Plates (Self & Enemy)** — [`z/b/cw.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/b/cw.java), [`z/b/cx.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/b/cx.java), [`z/b/ae.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/b/ae.java)
+> **[~]** = Dark Glass version written and compiled (testmmo battle skin via `cw`/`cx` + `assets/battle-skin`), verified only in the offscreen render harness (`build/battle_smoke.sh`), not yet in a live battle.
+
+- [~] **Main Battle Scene & Command Bar (`Fight / Bag / Pokémon / Run`, Move Cards)** — [`z/b/x.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/b/x.java), [`z/b/ca.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/b/ca.java), [`z/cd.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/cd.java), [`z/g/af.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/g/af.java)
+- [~] **Battle HP / Level / EXP / Status Plates (Self & Enemy)** — [`z/b/cw.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/b/cw.java), [`z/b/cx.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/b/cx.java), [`z/b/ae.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/b/ae.java)
+- [~] **Battle Bag & Party (Switch) Screens** — `z/b/ar.java`, `z/b/at.java` (DS-art path; `z/b/t.java` fallback still vanilla). Needs in-game check.
 - [ ] **Battle Quick Bar / Co-op Overlay** — [`z/k.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/k.java), [`z/g/am.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/g/am.java)
 - [ ] **TCG Card Battle Board** — [`z/h/s.java`](file:///c:/Users/Harun/Desktop/MonMMO%200.2.222%20UI%20Source/src/com/monmmo/client/z/h/s.java)
 
