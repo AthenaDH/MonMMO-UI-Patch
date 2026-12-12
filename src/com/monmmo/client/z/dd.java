@@ -350,7 +350,10 @@ public final class dd {
         float f3 = RangesKt.coerceAtLeast((float)Math.min(330.0f, a2.d() - 16.0f), (float)1.0f);
         com.monmmo.client.z.l.a a3 = new com.monmmo.client.z.l.a((int)(a2.a() + (a2.c() - f2) / 2.0f), (int)(a2.b() + (a2.d() - f3) / 2.0f), f2, f3);
         this.a(a2);
-        l2.a(this.b.a(), this.b.b(), a3.a(), a3.b(), a3.c(), a3.d(), 12.0f, 1.3f);
+        l2.b(new Color(0.035f, 0.043f, 0.086f, 0.52f), a2.a(), a2.b(), a2.c(), a2.d());
+        Color panelFill = new Color(0.075f, 0.090f, 0.165f, 0.96f);
+        Color panelBorder = new Color(0.475f, 0.498f, 0.627f, 0.92f);
+        l2.a(panelFill, panelBorder, a3.a(), a3.b(), a3.c(), a3.d(), 12.0f, 1.3f);
         l2.a(this.b.i(), a3.a() + 8.0f, a3.e() - 3.5f, Math.max(a3.c() - 16.0f, 2.0f), 2.5f, 1.25f);
         l2.a(this.b.i(), "WONDER TRADE", a3.a() + 10.0f, a3.e() - 10.0f, 1.5f);
         String string = this.c.l() ? "Pool " + this.c.b() : "...";
@@ -377,7 +380,9 @@ public final class dd {
     }
 
     private final void a(l l2, com.monmmo.client.z.l.a a2, String string, boolean bl2) {
-        l2.a(bl2 ? this.b.d() : this.b.c(), bl2 ? this.b.i() : this.b.b(), a2.a(), a2.b(), a2.c(), a2.d(), 6.0f, bl2 ? 1.2f : 1.0f);
+        Color fill = bl2 ? new Color(0.243f, 0.192f, 0.408f, 0.97f) : new Color(0.115f, 0.135f, 0.240f, 0.95f);
+        Color border = bl2 ? this.b.i() : new Color(0.475f, 0.498f, 0.627f, 0.88f);
+        l2.a(fill, border, a2.a(), a2.b(), a2.c(), a2.d(), 6.0f, bl2 ? 1.2f : 1.0f);
         if (bl2) {
             l2.a(this.b.i(), a2.a() + 4.0f, a2.b() + 1.0f, Math.max(a2.c() - 8.0f, 1.0f), 2.0f, 1.0f);
         }
@@ -404,7 +409,7 @@ public final class dd {
             com.monmmo.client.z.l.a rowRect = new com.monmmo.client.z.l.a(a2.a(), a2.e() - (float)(n + 1) * (rowH + 3.0f), rowW, rowH);
             boolean selected = n == this.c.f();
             boolean onCd = entry.f() != null;
-            l2.a(selected ? this.b.f() : this.b.e(), rowRect.a(), rowRect.b(), rowRect.c(), rowRect.d(), 7.0f);
+            l2.a(selected ? new Color(0.243f, 0.192f, 0.408f, 0.95f) : new Color(0.105f, 0.125f, 0.220f, 0.94f), rowRect.a(), rowRect.b(), rowRect.c(), rowRect.d(), 7.0f);
             if (selected) {
                 l2.a(this.b.i(), rowRect.a() + 2.0f, rowRect.b() + 4.0f, 3.0f, Math.max(rowRect.d() - 8.0f, 4.0f), 1.5f);
             }
@@ -429,9 +434,9 @@ public final class dd {
             && (this.c.o() == null || this.c.o().f() == null)
             && !((Collection)this.c.c()).isEmpty();
         com.monmmo.client.z.l.a btnRect = new com.monmmo.client.z.l.a(rightX, a2.e() - 54.0f, rightW, 50.0f);
-        l2.a(tradeReady ? (this.c.g() ? this.b.j() : this.b.i()) : this.b.c(), this.b.b(), btnRect.a(), btnRect.b(), btnRect.c(), btnRect.d(), 8.0f, 1.25f);
+        l2.a(tradeReady ? (this.c.g() ? this.b.j() : this.b.i()) : new Color(0.115f, 0.135f, 0.240f, 0.95f), new Color(0.475f, 0.498f, 0.627f, 0.90f), btnRect.a(), btnRect.b(), btnRect.c(), btnRect.d(), 8.0f, 1.25f);
         String btnTxt = !this.c.a() ? "CLOSED" : (this.c.m() ? "..." : (cd > 0L ? dd.a.a(cd) : (this.c.g() ? "SURE?" : "TRADE!")));
-        l2.a(tradeReady ? this.b.a() : this.b.h(), btnTxt, btnRect.a() + (btnRect.c() - l2.a(btnTxt, 1.5f)) / 2.0f, btnRect.e() - 16.0f, 1.5f);
+        l2.a(tradeReady ? new Color(0.06f, 0.07f, 0.14f, 1.0f) : this.b.h(), btnTxt, btnRect.a() + (btnRect.c() - l2.a(btnTxt, 1.5f)) / 2.0f, btnRect.e() - 16.0f, 1.5f);
         String subTxt = cd > 0L ? "Next trade in" : "Random Pokemon back";
         l2.a(this.b.h(), l2.a(subTxt, rightW, 1.0f), rightX, btnRect.b() - 8.0f, 1.0f);
         this.c(l2, new com.monmmo.client.z.l.a(rightX, a2.b(), rightW, btnRect.b() - 24.0f - a2.b()));
@@ -544,7 +549,7 @@ public final class dd {
             int n5 = n4;
             boolean bl3 = false;
             com.monmmo.client.z.l.a a3 = new com.monmmo.client.z.l.a(a2.a(), a2.e() - (float)(n5 + 1) * (f2 + 2.0f), a2.c(), f2);
-            l2.a(n5 % 2 == 0 ? this.b.e() : this.b.a(), a3.a(), a3.b(), a3.c(), a3.d(), 6.0f);
+            l2.a(n5 % 2 == 0 ? new Color(0.105f, 0.125f, 0.220f, 0.94f) : new Color(0.085f, 0.102f, 0.185f, 0.94f), a3.a(), a3.b(), a3.c(), a3.d(), 6.0f);
             String string = this.c.r().invoke((Object)b2.b()) + (b2.c() ? "*" : "");
             String string2 = this.c.r().invoke((Object)b2.d()) + (b2.e() ? "*" : "");
             String string3 = b2.f() ? "trainer" : "pool";
