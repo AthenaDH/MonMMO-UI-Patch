@@ -1,0 +1,84 @@
+{
+  "art": [
+    {
+      "title": "Neon City",
+      "artist": "MonMMO Patched Client",
+      "credit": "MonMMO Patched Client",
+      "file": "darkglass-neon-city.jpg",
+      "focusX": 0.55,
+      "focusY": 0.5
+    },
+    {
+      "title": "Snowy Pass",
+      "artist": "MonMMO Patched Client",
+      "credit": "MonMMO Patched Client",
+      "file": "darkglass-snowy-pass.jpg",
+      "focusX": 0.55,
+      "focusY": 0.5
+    },
+    {
+      "title": "Autumn Road",
+      "artist": "MonMMO Patched Client",
+      "credit": "MonMMO Patched Client",
+      "file": "darkglass-autumn-road.jpg",
+      "focusX": 0.55,
+      "focusY": 0.5
+    },
+    {
+      "title": "Cherry Blossom",
+      "artist": "MonMMO Patched Client",
+      "credit": "MonMMO Patched Client",
+      "file": "darkglass-cherry-blossom.jpg",
+      "focusX": 0.55,
+      "focusY": 0.5
+    },
+    {
+      "title": "Desert Sunset",
+      "artist": "MonMMO Patched Client",
+      "credit": "MonMMO Patched Client",
+      "file": "darkglass-desert-sunset.jpg",
+      "focusX": 0.55,
+      "focusY": 0.5
+    },
+    {
+      "title": "Night Rain",
+      "artist": "MonMMO Patched Client",
+      "credit": "MonMMO Patched Client",
+      "file": "darkglass-night-rain.jpg",
+      "focusX": 0.55,
+      "focusY": 0.5
+    },
+    {
+      "title": "Jungle Ruins",
+      "artist": "MonMMO Patched Client",
+      "credit": "MonMMO Patched Client",
+      "file": "darkglass-jungle-ruins.jpg",
+      "focusX": 0.55,
+      "focusY": 0.5
+    },
+    {
+      "title": "Beach Cruise",
+      "artist": "MonMMO Patched Client",
+      "credit": "MonMMO Patched Client",
+      "file": "darkglass-beach-cruise.jpg",
+      "focusX": 0.55,
+      "focusY": 0.5
+    },
+    {
+      "title": "Open Highway",
+      "artist": "MonMMO Patched Client",
+      "credit": "MonMMO Patched Client",
+      "file": "darkglass-open-highway.jpg",
+      "focusX": 0.55,
+      "focusY": 0.5
+    },
+    {
+      "title": "Mountain Road",
+      "artist": "MonMMO Patched Client",
+      "credit": "MonMMO Patched Client",
+      "file": "darkglass-mountain-road.jpg",
+      "focusX": 0.55,
+      "focusY": 0.5
+    }
+  ]
+}

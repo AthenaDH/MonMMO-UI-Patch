@@ -1,42 +1,135 @@
-"""Build standalone self-contained dist/MonMMO-DarkGlass-Patcher.exe."""
+"""Build dist/MonMMO-Patcher/ : the wizard exe plus its payload folder.
 
+    python build/build_patcher.py [--jar <patch jar with title art>] [--payload <dir>] [--out <dir>] [--embed-all]
+
+Inputs (all optional, a missing one just greys out that option in the wizard):
+  --jar      Dark Glass patch jar that still holds the title art (e.g. the installed
+             app\\MonMMO-DarkGlass-Patch.jar). It is split into MonMMO-DarkGlass-Patch.jar (HUD)
+             and MonMMO-DarkGlass-TitleArt.jar by split_title_art.py.
+  --payload  Folder with MonMMO-DarkGlass-Minimap1.jar, MonMMO-DarkGlass-Minimap2.jar and
+             monmmo-launcher-darkglass.exe (or its .part0/.part1). Copied to <out>\\payload.
+  --embed-all  Also embed the minimap jars and launcher in the exe instead of shipping them in
+             the payload folder (launcher .part0/.part1 are joined first).
+  --mods     Folder whose subfolders are converted mod packages (*-manifest.json + *.zip, from
+             build/mods). Embedded as resources mods/<subfolder>/<file>. Mod art lives only in
+             the built exe, never in this repo.
+
+The HUD jar, title art jar and wizard-bg.jpg are always embedded.
+
+Compiler: csc.exe from .NET Framework 4 on Windows, else mcs (mono) against the .NET Framework 4.8
+reference assemblies (downloaded from nuget.org once, or NETFX_REFS=<dir>), so the exe only uses
+APIs that exist on Windows.
+"""
+
+import argparse
+import shutil
 import subprocess
+import sys
 from pathlib import Path
 
-WS = Path(r"c:\Users\Harun\Desktop\MonMMO 0.2.222 UI Source")
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+SRC = HERE / "DarkGlassPatcher.cs"
+ASSETS = HERE / "patcher-assets"
 CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
-SRC = WS / "build" / "DarkGlassPatcher.cs"
-PATCH_JAR = WS / "dist" / "MonMMO-DarkGlass-Patch.jar"
-OUT_EXE = WS / "dist" / "MonMMO-DarkGlass-Patcher.exe"
+REFS = ["System.dll", "System.Core.dll", "System.Drawing.dll", "System.Windows.Forms.dll",
+        "System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll", "System.Web.Extensions.dll"]
+SIDE_PAYLOAD = ["MonMMO-DarkGlass-Minimap1.jar", "MonMMO-DarkGlass-Minimap2.jar", "monmmo-launcher-darkglass.exe",
+                "monmmo-launcher-darkglass.part0", "monmmo-launcher-darkglass.part1"]
+
+
+REFS_NUPKG = ("https://api.nuget.org/v3-flatcontainer/microsoft.netframework.referenceassemblies.net48/1.0.3/"
+              "microsoft.netframework.referenceassemblies.net48.1.0.3.nupkg")
+
+
+def netfx_refs() -> Path:
+    import os
+    import urllib.request
+    import zipfile
+    if os.environ.get("NETFX_REFS"):
+        return Path(os.environ["NETFX_REFS"])
+    cache = Path.home() / ".cache" / "netfx48-refs"
+    refs = cache / "build" / ".NETFramework" / "v4.8"
+    if not (refs / "mscorlib.dll").is_file():
+        cache.mkdir(parents=True, exist_ok=True)
+        pkg = cache / "refs.nupkg"
+        urllib.request.urlretrieve(REFS_NUPKG, pkg)
+        zipfile.ZipFile(pkg).extractall(cache)
+    return refs
+
+
+def compiler():
+    """Returns (command prefix, reference args)."""
+    if CSC.is_file():
+        return [str(CSC), "/nologo"], [f"/r:{r}" for r in REFS]
+    mcs = shutil.which("mcs")
+    if mcs:
+        refs = netfx_refs()
+        return [mcs, "-nologo", "-nostdlib", f"-r:{refs / 'mscorlib.dll'}"], [f"-r:{refs / r}" for r in REFS]
+    sys.exit("Neither csc.exe (.NET Framework 4) nor mcs (mono) was found.")
 
 
 def main():
-    if not CSC.is_file():
-        raise FileNotFoundError(f"csc.exe not found at {CSC}")
-    if not PATCH_JAR.is_file():
-        raise FileNotFoundError(f"Patch JAR missing: {PATCH_JAR}")
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--jar", type=Path, help="patch jar that holds the title art")
+    ap.add_argument("--payload", type=Path, help="folder with minimap jars and the Dark Glass launcher")
+    ap.add_argument("--out", type=Path, default=ROOT / "dist" / "MonMMO-Patcher")
+    ap.add_argument("--embed-all", action="store_true")
+    ap.add_argument("--mods", type=Path, help="folder of converted mod packages to build in")
+    a = ap.parse_args()
 
-    OUT_EXE.parent.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        str(CSC),
-        "/nologo",
-        "/optimize+",
-        "/target:winexe",
-        f"/out:{OUT_EXE}",
-        "/r:System.dll",
-        "/r:System.Drawing.dll",
-        "/r:System.Windows.Forms.dll",
-        f"/resource:{PATCH_JAR},MonMMO-DarkGlass-Patch.jar",
-        str(SRC),
-    ]
+    out = a.out
+    work = out / ".work"
+    payload_out = out / "payload"
+    work.mkdir(parents=True, exist_ok=True)
+
+    resources = []  # (file, resource name)
+    if a.jar:
+        subprocess.run([sys.executable, str(HERE / "split_title_art.py"), str(a.jar), str(work)], check=True)
+        resources += [(work / n, n) for n in ("MonMMO-DarkGlass-Patch.jar", "MonMMO-DarkGlass-TitleArt.jar")]
+    bg = ASSETS / "wizard-bg.jpg"
+    if bg.is_file():
+        resources.append((bg, bg.name))
+
+    if a.payload:
+        parts = sorted(a.payload.glob("monmmo-launcher-darkglass.part*"))
+        if a.embed_all and parts and not (a.payload / "monmmo-launcher-darkglass.exe").is_file():
+            joined = work / "monmmo-launcher-darkglass.exe"
+            with open(joined, "wb") as out_f:
+                for part in parts:
+                    out_f.write(part.read_bytes())
+            resources.append((joined, joined.name))
+        for name in SIDE_PAYLOAD:
+            f = a.payload / name
+            if not f.is_file():
+                continue
+            if a.embed_all:
+                if not name.endswith((".part0", ".part1")):
+                    resources.append((f, name))
+            else:
+                payload_out.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, payload_out / name)
+                print(f"payload/{name}")
+
+    if a.mods:
+        for manifest in sorted(a.mods.glob("*/*-manifest.json")):
+            pkg = manifest.parent
+            for f in [manifest] + sorted(pkg.glob("*.zip")):
+                resources.append((f, f"mods/{pkg.name}/{f.name}"))
+            print(f"mod built in: {pkg.name}")
+
+    exe = out / "MonMMO-Patcher.exe"
+    prefix, refs = compiler()
+    cmd = prefix + ["/optimize+", "/target:winexe", f"/out:{exe}"] + refs
+    for f, name in resources:
+        cmd.append(f"/resource:{f},{name}")
+    cmd.append(str(SRC))
     res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.stdout:
-        print(res.stdout.strip())
-    if res.stderr:
-        print(res.stderr.strip())
+    print((res.stdout + res.stderr).strip())
     if res.returncode != 0:
-        raise RuntimeError(f"csc exited with {res.returncode}")
-    print(f"Built {OUT_EXE} ({OUT_EXE.stat().st_size:,} bytes)")
+        sys.exit(f"compiler exited with {res.returncode}")
+    shutil.rmtree(work, ignore_errors=True)
+    print(f"Built {exe} ({exe.stat().st_size:,} bytes), embedded: {', '.join(n for _, n in resources) or 'nothing'}")
 
 
 if __name__ == "__main__":

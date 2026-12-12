@@ -547,11 +547,11 @@ public final class bm {
             spriteBatch.end();
         }
         if (as6 != null && c2 != null) {
-            at.a.a(spriteBatch, whiteTex, as6, c2, a3, list2, n2, this.b.j(), true, false, false);
+            // Dark Glass field party: undocked, prompt in the header, selected member in the footer.
+            at.a.fieldParty(spriteBatch, whiteTex, c2, a3, list2, n2, this.b.j());
             this.r = this.a(a3, list.size());
             this.s = 18.0f * new at.b(a3).a();
             spriteBatch.begin();
-            this.a(spriteBatch, whiteTex, c2, a3, db2);
             if (!((Collection)list).isEmpty()) {
                 this.a(spriteBatch, whiteTex, c2, a3, list, db2);
             }
@@ -1269,7 +1269,7 @@ public final class bm {
         if (bObj != null && bObj.e() != null) {
             return (com.monmmo.client.z.l.a)bObj.e().get(n2);
         }
-        return this.o ? at.a.a(a2, n2) : com.monmmo.client.z.b.t.a.a(a2, n2);
+        return this.o ? at.a.fieldCard(a2, n2) : com.monmmo.client.z.b.t.a.a(a2, n2);
     }
 
     private final com.monmmo.client.z.l.a a(com.monmmo.client.z.l.a a2) {
@@ -1278,7 +1278,7 @@ public final class bm {
             return bObj.g();
         }
         if (this.o) {
-            return at.a.b(a2);
+            return at.a.fieldBack(a2);
         }
         com.monmmo.client.z.l.a a3 = com.monmmo.client.z.b.t.a.a(a2, (com.monmmo.client.z.b.t.a)com.monmmo.client.z.b.t.a.class.getEnumConstants()[2], true, false);
         Intrinsics.checkNotNull((Object)a3);

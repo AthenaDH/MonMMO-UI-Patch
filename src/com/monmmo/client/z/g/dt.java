@@ -921,6 +921,10 @@ public final class dt {
         if (!this.H || !this.f.contains(fh.d(string))) {
             return null;
         }
+        if (fh.a(string, fh.c("mart"))) {
+            // Dark Glass Mart draws its own centred Close button in the footer.
+            return null;
+        }
         Object object = (by)this.e.get(fh.d(string));
         if (object == null || (object = ((by)object).a(a2, this.b, this.g(a2))) == null) {
             return null;

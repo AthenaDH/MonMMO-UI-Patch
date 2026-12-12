@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import struct
@@ -5,8 +6,8 @@ import zipfile
 import subprocess
 from pathlib import Path
 
-APP_DIR = Path(r"C:\Users\Harun\Desktop\MONMMO\app")
-WS = Path(r"c:\Users\Harun\Desktop\MonMMO 0.2.222 UI Source")
+APP_DIR = Path(os.environ.get("MONMMO_APP_DIR", r"C:\Users\Harun\Desktop\MONMMO\app"))
+WS = Path(os.environ.get("MONMMO_WS", r"c:\Users\Harun\Desktop\MonMMO 0.2.222 UI Source"))
 STUB_DIR = WS / "build" / "stub-app"
 SHADOW_SRC = WS / "build" / "src-shadow"
 SHADOW_OUT = WS / "build" / "shadow-out"
@@ -63,7 +64,23 @@ MODIFIED_REL = [
     "com/monmmo/client/z/g/bi.java",
     "com/monmmo/client/z/g/EncounterTracker.java",
     "com/monmmo/client/z/b/al.java",
+    "com/monmmo/client/z/g/bo.java",
+    "com/monmmo/client/z/b/cw.java",
+    "com/monmmo/client/z/b/cx.java",
+    "com/monmmo/client/z/b/ar.java",
+    "com/monmmo/client/z/b/at.java",
+    "com/monmmo/client/z/b/DarkGlassArt.java",
+    "com/monmmo/client/z/b/DarkGlassBattle.java",
 ]
+
+# Outer class is rewritten, but these nested classes must come from the client jar (their
+# decompiled source is only a compile-time stand-in), so package_patch.py leaves them out.
+NESTED_FROM_CLIENT = {
+    "com/monmmo/client/z/g/bo$a.class",
+    "com/monmmo/client/z/g/bo$b.class",
+    "com/monmmo/client/z/g/bo$c.class",
+    "com/monmmo/client/z/g/bo$d.class",
+}
 
 
 def remap_internal_path(path: str) -> str:
@@ -336,7 +353,7 @@ def main():
     lines = [
         "-Xmaxerrs", "500",
         "-encoding", "UTF-8",
-        "-cp", '"' + ";".join(cp_jars) + '"',
+        "-cp", '"' + os.pathsep.join(cp_jars) + '"',
         "-d", '"' + str(SHADOW_OUT).replace("\\", "/") + '"',
     ] + ['"' + f + '"' for f in shadow_files]
     args_file.write_text("\n".join(lines), encoding="utf-8")
