@@ -690,8 +690,6 @@ namespace MonMMOPatcher
                     foreach (string j in part.Jars)
                     {
                         string installed = Path.Combine(appDir, j);
-                        string src = Payload.FindFile(j);
-                        if (src != null && new FileInfo(src).Length != new FileInfo(installed).Length) return PartState.UpdateReady;
                         if (Payload.Hash(j) != Payload.HashFile(installed)) return PartState.UpdateReady;
                     }
                 }
@@ -778,8 +776,6 @@ namespace MonMMOPatcher
             if (!Installed) return PartState.NotInstalled;
             try
             {
-                string src = Payload.FindFile(PayloadName);
-                if (src != null && new FileInfo(src).Length != new FileInfo(DarkGlass).Length) return PartState.UpdateReady;
                 if (Payload.Has(PayloadName) && Payload.Hash(PayloadName) != Payload.HashFile(DarkGlass)) return PartState.UpdateReady;
             }
             catch (Exception) { }
