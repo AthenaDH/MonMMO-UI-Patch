@@ -12,6 +12,13 @@ CLIENT_JAR = Path(os.environ.get("MONMMO_CLIENT_JAR", r"C:\Users\Harun\AppData\L
 MINIMAP_DATA_DIR = WS / "minimap data" / "monmap-data"
 DIST_JAR = WS / "dist" / "MonMMO-DarkGlass-Patch.jar"
 
+# Rewritten outer classes whose nested classes are only re-declared so javac can compile the
+# outer one: ship the outer class and keep the client's own nested classes (enum names etc.).
+KEEP_CLIENT_INNER_CLASSES = (
+    "com/monmmo/client/z/b/ar$",
+    "com/monmmo/client/z/b/at$",
+)
+
 ENUM_RENAME_MAP = {
     b"b": b"LIQUID_GLASS",
     b"c": b"DARK",
@@ -168,6 +175,8 @@ def main():
                 fpath = Path(root) / fname
                 rel = fpath.relative_to(SHADOW_OUT).as_posix()
                 unsh_rel = rel.replace("_p/", "/").replace("ak$c$c_", "ak$c$c").replace("l$b$b_", "l$b$b").replace("bh$a$a_", "bh$a$a").replace("aq$b$b_", "aq$b$b").replace("bl$b$b_", "bl$b$b")
+                if any(unsh_rel.startswith(p) for p in KEEP_CLIENT_INNER_CLASSES):
+                    continue
                 is_n = unsh_rel == "com/monmmo/client/z/h/n.class"
                 patched = unshadow_classfile(fpath.read_bytes(), rename_n_enum=is_n)
                 zout.writestr(unsh_rel, patched)
