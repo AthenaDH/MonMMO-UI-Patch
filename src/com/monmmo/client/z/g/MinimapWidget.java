@@ -1254,9 +1254,6 @@ public final class MinimapWidget {
                 if (entLookMethod.invoke(ent) == null) {
                     continue;
                 }
-                if (((Boolean)entHiddenMethod.invoke(ent)).booleanValue()) {
-                    continue;
-                }
                 int px = ((Integer)entPosXMethod.invoke(ent)).intValue();
                 int py = ((Integer)entPosYMethod.invoke(ent)).intValue();
                 if (beatenIds != null && beatenIds.contains(key)) {
