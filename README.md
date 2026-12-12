@@ -1,6 +1,8 @@
 # MonMMO Dark Glass UI/UX Patch
 
-A non-destructive UI/UX overhaul and feature patch for **MonMMO (0.2.222)** featuring a **Dark Glass** theme, HD floor/route minimap, separate Encounters drawer, unified Link Party Trainer Bar, PokeMMO-style Encounter Tracker, and responsive drag/pin/scale HUD layout.
+A non-destructive UI/UX overhaul and quality-of-life patch for **MonMMO (0.2.222)** featuring a **Dark Glass** theme, HD floor/route minimap, separate Encounters drawer, unified Link Party Trainer Bar, PokeMMO-style Encounter Tracker, Battle HUD auto-hide toggle, Instant Strings / Auto Talk menu, and responsive drag/pin/scale HUD layout.
+
+> **Quick Install:** Download `MonMMO-DarkGlass-Patcher.exe` (or `MonMMO-DarkGlass-Patch.jar`) from the [Latest Release](https://github.com/AthenaDH/MonMMO-UI-Patch/releases/latest).
 
 ---
 
@@ -17,7 +19,7 @@ A non-destructive UI/UX overhaul and feature patch for **MonMMO (0.2.222)** feat
 
 ### 3. HD Top-Right Minimap & Separate Encounters Drawer (`MinimapWidget.java`)
 - **High-Resolution Floor/Route Minimap**: Quantized PNG-8 16px/tile minimap assets (`minimap data/monmap-data/`), live player marker, other players (red dots), undefeated challenging NPC trainers (amber-gold markers + sightlines), facility pins, and live radar counts (`P` / `!`).
-- **Header & Footer**: Shows route/map name, coordinates, region, in-game time, and season above the map; active field ability + effect, `Wild`/`Surf` drawer toggle pill, and `Tracker` toggle pill below the map.
+- **Header & Footer**: Shows route/map name, coordinates, region, in-game time, and season above the map; active field ability + effect, `Wild`/`Surf` drawer toggle pill, `Tracker` toggle pill, and `Text` (Instant Strings) toggle pill below the map.
 - **Separate Encounters Drawer**: Independently resizable/movable drawer below the HUD displaying all wild/surf species for the current route/building with sprites, levels, and encounter percentages.
 
 ### 4. PokeMMO-Style Encounter Tracker (`EncounterTracker.java`)
@@ -30,7 +32,18 @@ A non-destructive UI/UX overhaul and feature patch for **MonMMO (0.2.222)** feat
 - **Pushpin Lock (`PIN`) & Direct Manipulation**: Every HUD panel (`trainer`, `minimap`, `encounters`, `party`, `chat`, `hotbar`, `dock`, `tracker`, `tracker-pin`) can be dragged, corner-resized/scaled, and locked with a single `PIN` toggle, hooked directly into `aa.hQ` index `0`.
 - **Responsive Viewport Scaling**: `HudLayout.viewportScale(...)` and edge-aware `refW`/`refH` layout persistence scale panels smoothly when the game window is resized smaller without losing your fullscreen positions.
 
-### 6. Standalone Windows Patcher App (`build/DarkGlassPatcher.cs`)
+### 6. Battle HUD Auto-Hide & Collapsible Toggle (`da.java`, `EncounterTracker.java`)
+- **Clean Battle View**: Automatically hides overworld HUD widgets during active battles (`aa.bs` / `x.a()`).
+- **Collapsible Toggle Bar**: Displays a compact centered `Show HUD ^` / `Hide HUD v` button below the battle frame so you can peek at your overworld HUD anytime without leaving battle.
+
+### 7. Instant Strings & Auto Talk Menu (`EncounterTracker.java`, `HudLayout.java`, `al.java`)
+- **Instant Strings Menu (`Text` pill on Minimap footer)**:
+  - **NPC Dialogue (Skip)**: Instantly reveals and advances server NPC `TEXT` dialogue pages (`co.a(com.monmmo.d.a.e)`, equivalent to pressing `Z` / A).
+  - **Battle Text (Instant)**: Reveals battle text immediately with zero typewriter/wait delay (`al.java`).
+  - **Auto Talk (Auto-Yes)**: Automatically advances multi-page NPC dialogue and selects **Yes** on `YES/NO` prompts.
+  - Includes quick **Enable All** / **Disable All** toggles, persisted in `Preferences`.
+
+### 8. Standalone Windows Patcher App (`build/DarkGlassPatcher.cs`)
 - Compiles into a single self-contained executable (`dist/MonMMO-DarkGlass-Patcher.exe`) with `MonMMO-DarkGlass-Patch.jar` embedded.
 - Auto-detects the MonMMO installation, backs up `app\MonMMO.cfg` → `app\MonMMO.cfg.bak`, injects `app.classpath=$APPDIR\MonMMO-DarkGlass-Patch.jar`, and supports one-click **Restore Original UI**.
 
@@ -67,6 +80,6 @@ A non-destructive UI/UX overhaul and feature patch for **MonMMO (0.2.222)** feat
    ```
 
 ### Integrating Directly into Upstream Source
-- The `36` modified/new Java files under `src/com/monmmo/client/` (listed in `MODIFIED_REL` inside `build/shadow_compile.py`) can be merged directly into the client source tree.
+- The `37` modified/new Java files under `src/com/monmmo/client/` (listed in `MODIFIED_REL` inside `build/shadow_compile.py`) can be merged directly into the client source tree.
 - New standalone classes (`HudLayout.java`, `MinimapWidget.java`, `EncounterTracker.java`) live in `package com.monmmo.client.z.g` and have no external dependencies beyond LibGDX, Kotlin stdlib, and existing `com.monmmo.client.*` types.
 - `minimap data/monmap-data/` provides the pre-quantized minimap PNGs, `maps.json`, and `monmap-static-data.json` packaged into `/darkglass/minimap/*.tsv` and `/darkglass/minimap/minimaps/*.png`.
