@@ -84,7 +84,7 @@ public final class DarkGlassBattle {
             return x;
         } catch (Throwable t) {
             broken = true;
-            System.out.println("darkglass: battle HUD facts unavailable (" + t + ")");
+            debug("battle HUD facts unavailable (" + t + ")");
             return null;
         }
     }
@@ -106,7 +106,7 @@ public final class DarkGlassBattle {
     }
 
     /** Exp our active mon still needs for its next level, or -1 if unknown. */
-    public static int expToNext() {
+    public static int expToNext(int shownLevel) {
         if (fakeToNext >= 0) {
             return fakeToNext;
         }
@@ -127,8 +127,13 @@ public final class DarkGlassBattle {
                 return -1;
             }
             int growth = ((Number)species.getClass().getMethod("d").invoke(species)).intValue();
-            int level = ((Number)levelOf.invoke(x, mon, species)).intValue();
-            int exp = ((Number)monExp.invoke(mon)).intValue();
+            // x.i(d) = fc.b(growth, d.c(), x.a(d, jd)) is the bar fraction: d.c() is the level and
+            // x.a(d, jd) the total exp (x.j() mixes the two up and comes back 0, hence this).
+            int c = ((Number)monExp.invoke(mon)).intValue();
+            int a = ((Number)levelOf.invoke(x, mon, species)).intValue();
+            // whichever of the two matches the level on the plate is the level
+            int level = a == shownLevel && c != shownLevel ? a : c;
+            int exp = level == a && a != c ? c : a;
             Object data = dataField.get(x);
             Object table = data.getClass().getMethod("e").invoke(data);
             Method at = table.getClass().getMethod("a", int.class, int.class); // total exp at a level
@@ -144,9 +149,29 @@ public final class DarkGlassBattle {
                     }
                 }
             }
+            debug("exp: growth=" + growth + " level=" + level + " exp=" + exp + " at(level-1..level+1)=" + at.invoke(table, growth, level - 1) + "," + at.invoke(table, growth, level) + "," + at.invoke(table, growth, level + 1));
             return -1;
         } catch (Throwable t) {
+            debug("exp: " + t);
             return -1;
+        }
+    }
+
+    private static String lastDebug;
+
+    /** Logs a line once (when it changes) to stdout and to config/darkglass-debug.txt. */
+    static void debug(String line) {
+        if (line.equals(lastDebug)) {
+            return;
+        }
+        lastDebug = line;
+        System.out.println("darkglass: " + line);
+        try {
+            java.nio.file.Path p = java.nio.file.Paths.get("config", "darkglass-debug.txt");
+            if (java.nio.file.Files.isDirectory(p.getParent())) {
+                java.nio.file.Files.writeString(p, line + System.lineSeparator(), java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
+            }
+        } catch (Throwable ignored) {
         }
     }
 
