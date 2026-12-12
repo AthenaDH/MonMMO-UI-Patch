@@ -382,7 +382,6 @@ public final class EncounterTracker {
                 if (coPageClass != pCls) {
                     coPageClass = pCls;
                     coPageEMethod = pCls.getMethod("E"); coPageEMethod.setAccessible(true);
-                    coPageGMethod = pCls.getMethod("G"); coPageGMethod.setAccessible(true);
                     coPageHMethod = pCls.getMethod("h"); coPageHMethod.setAccessible(true);
                     coPageAMethod = pCls.getMethod("A"); coPageAMethod.setAccessible(true);
                     coPageBMethod = pCls.getMethod("b"); coPageBMethod.setAccessible(true);
@@ -408,13 +407,12 @@ public final class EncounterTracker {
                 int kindOrd = kindObj instanceof Enum ? ((Enum<?>)kindObj).ordinal() : -1;
                 boolean isPlainText = kindOrd == 0; // TEXT
                 boolean isYesNo = kindOrd == 1;     // YES_NO
-                boolean hasChoices = Boolean.TRUE.equals(coPageGMethod.invoke(page));
                 boolean hasExtra = Boolean.TRUE.equals(coPageHMethod.invoke(page));
                 boolean answered = Boolean.TRUE.equals(coPageAMethod.invoke(page));
                 if (!finished || answered) {
                     return;
                 }
-                if (isPlainText && !hasChoices && !hasExtra) {
+                if (isPlainText && !hasExtra) {
                     coPageSetCMethod.invoke(page, 1.0f);
                     coAdvanceMethod.invoke(dlg, com.monmmo.d.a.e);
                     continue;
