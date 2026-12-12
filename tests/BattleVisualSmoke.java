@@ -102,6 +102,12 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
         return helper.getClass().getMethod("a", float.class, float.class).invoke(helper, (float) w, (float) h);
     }
 
+    /** Roughly where the live client puts its battle window (ui.battleWindow 70, 50 px from the top). */
+    private Object battleRect() throws Exception {
+        float bw = w * 0.69f, bh = h * 0.575f;
+        return rect((w - bw) / 2f, h - h * 0.065f - bh, bw, bh);
+    }
+
     private Texture tex(String name) {
         return new Texture(Gdx.files.classpath("skins/testmmo/" + name + ".png"));
     }
@@ -132,7 +138,7 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
         else st = state.newInstance(m, "Use this item?", labels, icons, Arrays.asList(true, true, true, true), null, items, 0, 1, items.get(1), "Restores the HP of one Pok\u00e9mon by 60 points.", 0);
         Method draw = null;
         for (Method k : arT.getMethods()) if (k.getName().equals("a") && k.getParameterCount() == 6) draw = k;
-        draw.invoke(ar, batch, white, as, font, touchRect(), st);
+        draw.invoke(ar, batch, white, as, font, battleRect(), st);
     }
 
     private void party(boolean menu) throws Exception {
@@ -149,7 +155,7 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             mon.newInstance("Growlithe", 31, 18, 84, 0x10, false, false, sprite, 0, null, false),
             mon.newInstance("Wingull", 28, 0, 66, 0, true, false, sprite, 1, null, false),
             mon.newInstance("Butterfree", 32, 40, 87, 7, false, false, sprite, 1, null, false));
-        Object win = touchRect();
+        Object win = battleRect();
         Method draw = null, menuDraw = null;
         for (Method k : atT.getMethods()) {
             if (k.getName().equals("dgParty")) draw = k;
@@ -197,7 +203,7 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             float s = (Float) call(cw, cwT, "b");
             // enemy + self boxes
             call(cw, cwT, "a", false, 1.0f, "Growlithe", 22, 60.0f, 60, 60, "", null, true, 1, null, Collections.emptyList(), false, 0);
-            call(cw, cwT, "a", true, 1.0f, "Krokorok", 33, 72.0f, 72, 93, "", Float.valueOf(0.12f), false, 1, null, Collections.emptyList(), false, 0);
+            call(cw, cwT, "a", true, 1.0f, "Krokorok *", 33, 72.0f, 72, 93, "", Float.valueOf(0.12f), false, 1, null, Collections.emptyList(), false, 0);
             call(cw, cwT, "a", Arrays.asList(0, 0, 1, 3, 3, 3), (List) null);
             boolean moves = shot == 1;
             if (shot >= 6) {
@@ -211,7 +217,7 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             } else if (shot == 2) {
                 call(cw, cwT, "a", Arrays.asList("Krokorok used Sand Tomb!", "It's super effective!"), 1.0f, false, null, false);
             } else {
-            Object panel = call(cw, cwT, "a", Collections.emptyList(), 1.0f, true, "What will Krokorok do?", moves);
+            Object panel = call(cw, cwT, "a", Collections.emptyList(), 1.0f, true, null, moves);
             if (!moves) {
                 String[][] cmds = {{"FIGHT", "Select your attack move."}, {"BAG", "Use an item."}, {"Pokémon", "Switch current Pokémon."}, {"RUN", "Escape from battle."}};
                 for (int i = 0; i < 4; i++) {

@@ -975,6 +975,16 @@ public final class cw {
         String string2 = string.toLowerCase(Locale.ROOT);
         Intrinsics.checkNotNullExpressionValue((Object)string2, (String)"");
         String string3 = "type." + ((Object)StringsKt.trim((CharSequence)string2)).toString();
+        if (this.dg()) {
+            Texture badge = DarkGlassArt.typeBadge(string);
+            if (badge != null) {
+                float bh = a2.d();
+                float bw = bh * (float)badge.getWidth() / (float)badge.getHeight();
+                this.b.setColor(Color.WHITE);
+                this.b.draw(badge, (float)MathKt.roundToInt((float)(a2.f() - bw)), (float)MathKt.roundToInt((float)a2.b()), (float)MathKt.roundToInt((float)bw), (float)MathKt.roundToInt((float)bh));
+                return;
+            }
+        }
         Color color = this.d.a(string3) ? cy.a(this.d, string3, "76787E", null, 4, null) : cy.a(this.d, "type.unknown", "76787E", null, 4, null);
         String string4 = this.d.a("move.typePill.image", "type-pill");
         Color color2 = H;
@@ -1018,6 +1028,13 @@ public final class cw {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
         float f4 = this.i;
         this.a(a2, f2 >= 0.0f, true, f2);
+        if (this.dg()) {
+            // Dark Glass: just a centred label, no key glyph.
+            String bf = this.a("back.font", "title");
+            float bc = Math.min(this.d.a("back.cap", 11.0f) * f4, this.a(bf, a2.d()));
+            this.dgText(this.d.a("back.label", "Back"), a2.a() + a2.c() / 2.0f, a2.b() + (a2.d() + bc) / 2.0f, bf, Color.WHITE, 0.0f, 1, bc);
+            return;
+        }
         com.monmmo.client.z.l.a a3 = cx.a.f(a2, f4, this.d);
         String string = this.d.a("back.glyph.image", "back-glyph");
         Color color = I;
@@ -1509,11 +1526,19 @@ public final class cw {
         if (type != null) {
             String tk = "type." + type.toLowerCase(Locale.ROOT).trim();
             Color tc = this.d.a(tk) ? this.dgColor(tk, "76787E") : this.dgColor("type.unknown", "76787E");
-            com.monmmo.client.z.l.a ir = new com.monmmo.client.z.l.a((float)MathKt.roundToInt((float)x0), (float)MathKt.roundToInt((float)(headTop - icon)), icon, icon);
-            String pill = this.d.a("move.typePill.image", "type-pill");
-            cw.a(this, pill, ir, H, 1.0f, false, tc, 16, null);
-            this.dgOutline(ir, Color.WHITE, 0.25f);
-            nameX = ir.f() + 7.0f * s;
+            Texture badge = DarkGlassArt.typeBadge(type);
+            if (badge != null) {
+                float bw = icon * (float)badge.getWidth() / (float)badge.getHeight();
+                this.b.setColor(Color.WHITE);
+                this.b.draw(badge, (float)MathKt.roundToInt((float)x0), (float)MathKt.roundToInt((float)(headTop - icon)), (float)MathKt.roundToInt((float)bw), icon);
+                nameX = x0 + bw + 8.0f * s;
+            } else {
+                com.monmmo.client.z.l.a ir = new com.monmmo.client.z.l.a((float)MathKt.roundToInt((float)x0), (float)MathKt.roundToInt((float)(headTop - icon)), icon, icon);
+                String pill = this.d.a("move.typePill.image", "type-pill");
+                cw.a(this, pill, ir, H, 1.0f, false, tc, 16, null);
+                this.dgOutline(ir, Color.WHITE, 0.25f);
+                nameX = ir.f() + 7.0f * s;
+            }
         }
         float nameCap = this.d.a("tooltip.name.cap", 11.0f) * s;
         this.dgText(name, nameX, headMid + nameCap / 2.0f, title, Color.WHITE, x1 - nameX, 0, nameCap);
@@ -1694,7 +1719,13 @@ public final class cw {
             }
             return a2;
         }
-        if (moveMenu || prompt == null || StringsKt.isBlank((CharSequence)prompt)) {
+        if (moveMenu) {
+            return a2;
+        }
+        if ((prompt == null || StringsKt.isBlank((CharSequence)prompt)) && this.dgSelfName != null) {
+            prompt = "What will " + this.dgSelfName + " do?";
+        }
+        if (prompt == null || StringsKt.isBlank((CharSequence)prompt)) {
             return a2;
         }
         float colW = this.d.a("action.promptWidth", 150.0f) * s;
@@ -1716,6 +1747,8 @@ public final class cw {
     }
 
     /** HP box as one glass plate: centred "Name (gender) Lv. N", HP row with numbers, EXP row. */
+    private String dgSelfName;
+
     private final com.monmmo.client.z.l.a dgBox(com.monmmo.client.z.l.a a5, boolean self, String name, int level, float hpShown, int hpCur, int hpMax, String status, Float xp, boolean caught, int gender, Texture texture, List chips, boolean slim) {
         float s = this.i;
         float padX = this.d.a("darkglass.plate.padX", 9.0f) * s;
@@ -1736,9 +1769,28 @@ public final class cw {
             case 1 -> "♀";
             default -> "♂";
         };
-        cx.a line = cx.a.a(nameBand, this.a(name, font, cap), mark.length() == 0 ? 0.0f : this.a(" " + mark, font, cap), this.a(lv, font, cap));
+        String plain = DarkGlassArt.unshiny(name);
+        boolean shiny = plain != null;
+        if (shiny) {
+            name = plain;
+        }
+        if (self) {
+            this.dgSelfName = name;
+        }
+        float starW = shiny ? cap * 1.25f + 4.0f * s : 0.0f;
+        float nameW = this.a(name, font, cap);
+        cx.a line = cx.a.a(nameBand, nameW + starW, mark.length() == 0 ? 0.0f : this.a(" " + mark, font, cap), this.a(lv, font, cap));
         float nameY = nameBand.b() + (nameBand.d() + cap) / 2.0f;
         this.dgText(name, line.a(), nameY, font, Color.WHITE, line.d(), 0, cap);
+        if (shiny) {
+            Texture star = this.d.b("star");
+            if (star != null) {
+                float sz = cap * 1.25f;
+                float sx = line.a() + Math.min(nameW, line.d()) + 3.0f * s;
+                this.b.setColor(Color.WHITE);
+                this.b.draw(star, (float)MathKt.roundToInt((float)sx), (float)MathKt.roundToInt((float)(nameY - cap / 2.0f - sz / 2.0f)), sz, sz);
+            }
+        }
         if (mark.length() > 0) {
             this.a(" " + mark, line.b(), nameY, font, this.a(gender), Float.MAX_VALUE, 0, 1.0f, cap, 1.0f, this.dgColor("box.gender.border", "0E1224"));
         }
