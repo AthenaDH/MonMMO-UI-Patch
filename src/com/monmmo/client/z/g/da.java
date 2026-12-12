@@ -392,7 +392,7 @@ public final class da {
             Intrinsics.checkNotNullParameter((Object)spriteBatch, (String)"");
             Intrinsics.checkNotNullParameter((Object)bitmapFont, (String)"");
             Intrinsics.checkNotNullParameter((Object)orthographicCamera, (String)"");
-            if (!this.e || EncounterTracker.isBattleActive()) {
+            if (!this.e) {
                 this.p = null;
                 clearHudBounds();
                 MinimapWidget.clearActiveBounds();
@@ -405,6 +405,20 @@ public final class da {
             }
             lastHudVpW = orthographicCamera.viewportWidth;
             lastHudVpH = orthographicCamera.viewportHeight;
+
+            if (Gdx.input != null && Gdx.graphics != null && Gdx.graphics.getWidth() > 0 && Gdx.graphics.getHeight() > 0) {
+                lastPointerX = (float)Gdx.input.getX() * (orthographicCamera.viewportWidth / (float)Gdx.graphics.getWidth());
+                lastPointerY = ((float)Gdx.graphics.getHeight() - (float)Gdx.input.getY()) * (orthographicCamera.viewportHeight / (float)Gdx.graphics.getHeight());
+            }
+
+            if (EncounterTracker.shouldHideHudForBattle()) {
+                this.p = null;
+                clearHudBounds();
+                MinimapWidget.clearActiveBounds();
+                EncounterTracker.renderBattleToggleBar(l2, this.i().H(), orthographicCamera.viewportWidth, orthographicCamera.viewportHeight, lastPointerX, lastPointerY);
+                l2.a(shapeRenderer, spriteBatch, orthographicCamera);
+                return;
+            }
 
             LocalTime localTime = this.g.j();
             if (localTime == null) {
@@ -439,10 +453,6 @@ public final class da {
             profileBarBounds = profileRect;
 
             // Live cursor update for badge tooltip + bar hover highlight
-            if (Gdx.input != null && Gdx.graphics != null && Gdx.graphics.getWidth() > 0 && Gdx.graphics.getHeight() > 0) {
-                lastPointerX = (float)Gdx.input.getX() * (orthographicCamera.viewportWidth / (float)Gdx.graphics.getWidth());
-                lastPointerY = ((float)Gdx.graphics.getHeight() - (float)Gdx.input.getY()) * (orthographicCamera.viewportHeight / (float)Gdx.graphics.getHeight());
-            }
             barHovered = lastPointerX >= 0.0f && profileRect.a(lastPointerX, lastPointerY);
 
             List joinedParty = resolveJoinedPartyMembers();
@@ -705,6 +715,9 @@ public final class da {
 
             this.minimap.render(l2, this.g, this.i(), orthographicCamera.viewportWidth, orthographicCamera.viewportHeight, this.q, localTime, localDateVal);
             EncounterTracker.render(l2, this.i().H(), orthographicCamera.viewportWidth, orthographicCamera.viewportHeight, lastPointerX, lastPointerY);
+            if (EncounterTracker.isBattleActive()) {
+                EncounterTracker.renderBattleToggleBar(l2, this.i().H(), orthographicCamera.viewportWidth, orthographicCamera.viewportHeight, lastPointerX, lastPointerY);
+            }
             l2.a(shapeRenderer, spriteBatch, orthographicCamera);
     }
 
