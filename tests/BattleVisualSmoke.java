@@ -97,6 +97,70 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
         throw new NoSuchMethodException(type.getSimpleName() + "." + name + "/" + args.length + " " + Arrays.toString(args));
     }
 
+    private Object touchRect() throws Exception {
+        Object helper = Class.forName("com.monmmo.client.z.cd$a$c$a").getField("a").get(null);
+        return helper.getClass().getMethod("a", float.class, float.class).invoke(helper, (float) w, (float) h);
+    }
+
+    private Texture tex(String name) {
+        return new Texture(Gdx.files.classpath("skins/testmmo/" + name + ".png"));
+    }
+
+    private void bag(int mode) throws Exception {
+        Class<?> arT = Class.forName("com.monmmo.client.z.b.ar");
+        Object ar = arT.getField("a").get(null);
+        Class<?> fontT = Class.forName("com.monmmo.client.z.b.ar$a");
+        Object font = fontT.getConstructor(BitmapFont.class).newInstance(font());
+        Class<?> asT = Class.forName("com.monmmo.client.z.b.as");
+        Field uf = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe");
+        uf.setAccessible(true);
+        Object unsafe = uf.get(null);
+        Object as = unsafe.getClass().getMethod("allocateInstance", Class.class).invoke(unsafe, asT);
+        Class<?> itemT = Class.forName("com.monmmo.client.z.b.ar$b");
+        Constructor<?> item = itemT.getConstructor(String.class, int.class, Texture.class);
+        Class<?> modeT = Class.forName("com.monmmo.client.z.b.ar$f");
+        Class<?> stateT = Class.forName("com.monmmo.client.z.b.ar$d");
+        Constructor<?> state = null;
+        for (Constructor<?> k : stateT.getConstructors()) if (k.getParameterCount() == 12) state = k;
+        List<Object> labels = Arrays.asList(new kotlin.Pair<>("HP/PP", "Restore"), new kotlin.Pair<>("Status", "Restore"), new kotlin.Pair<>("Pok\u00e9", "Balls"), new kotlin.Pair<>("Battle", "Items"));
+        List<Object> icons = Arrays.asList(tex("cmd-pokemon"), tex("cmd-bag"), tex("cmd-pokemon"), tex("cmd-fight"));
+        List<Object> items = Arrays.asList(item.newInstance("Potion", 5, tex("cmd-bag")), item.newInstance("Super Potion", 2, tex("cmd-bag")), item.newInstance("Ether", 1, tex("cmd-bag")), item.newInstance("Full Restore", 3, tex("cmd-bag")));
+        Object st;
+        Object m = modeT.getEnumConstants()[mode];
+        if (mode == 0) st = state.newInstance(m, "Choose a pocket.", labels, icons, Arrays.asList(true, true, true, false), items.get(0), Collections.emptyList(), 0, 1, null, "", 0);
+        else if (mode == 1) st = state.newInstance(m, "Choose an item.", labels, icons, Arrays.asList(true, true, true, true), null, items, 0, 3, null, "", 1);
+        else st = state.newInstance(m, "Use this item?", labels, icons, Arrays.asList(true, true, true, true), null, items, 0, 1, items.get(1), "Restores the HP of one Pok\u00e9mon by 60 points.", 0);
+        Method draw = null;
+        for (Method k : arT.getMethods()) if (k.getName().equals("a") && k.getParameterCount() == 6) draw = k;
+        draw.invoke(ar, batch, white, as, font, touchRect(), st);
+    }
+
+    private void party(boolean menu) throws Exception {
+        Class<?> atT = Class.forName("com.monmmo.client.z.b.at");
+        Object at = atT.getField("a").get(null);
+        Object font = Class.forName("com.monmmo.client.z.b.ar$a").getConstructor(BitmapFont.class).newInstance(font());
+        Class<?> monT = Class.forName("com.monmmo.client.z.b.t$b");
+        Constructor<?> mon = null;
+        for (Constructor<?> k : monT.getConstructors()) if (k.getParameterCount() == 11) mon = k;
+        Texture sprite = tex("cmd-pokemon");
+        List<Object> party = Arrays.asList(
+            mon.newInstance("Krokorok", 33, 72, 93, 0, false, false, sprite, 0, null, false),
+            mon.newInstance("Magnemite", 30, 61, 61, 0, false, false, sprite, -1, null, false),
+            mon.newInstance("Growlithe", 31, 18, 84, 0x10, false, false, sprite, 0, null, false),
+            mon.newInstance("Wingull", 28, 0, 66, 0, true, false, sprite, 1, null, false),
+            mon.newInstance("Butterfree", 32, 40, 87, 7, false, false, sprite, 1, null, false));
+        Object win = touchRect();
+        Method draw = null, menuDraw = null;
+        for (Method k : atT.getMethods()) {
+            if (k.getName().equals("dgParty")) draw = k;
+            if (k.getName().equals("dgMenu")) menuDraw = k;
+        }
+        draw.invoke(at, batch, white, font, win, party, 1, "Choose a Pok\u00e9mon.", true, true, true);
+        if (menu) menuDraw.invoke(at, batch, white, font, win, "Send out Magnemite?", Arrays.asList("Switch", "Summary", "Back"), 0, true);
+    }
+
+    private BitmapFont font() { return font; }
+
     private float g(Object r, String n) throws Exception { return (Float) rectT.getMethod(n).invoke(r); }
 
     private Object eff(int i) { return ddA.getEnumConstants()[i]; }
@@ -119,8 +183,8 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
         try {
             frame++;
             if (frame < 3) return;
-            int shot = frame - 3; // 0 = command menu, 1 = move select, 2 = battle text
-            if (shot > 2) { Gdx.app.exit(); return; }
+            int shot = frame - 3; // 0 command, 1 moves, 2 battle text, 3 bag pockets, 4 bag items, 5 bag item
+            if (shot > 7) { Gdx.app.exit(); return; }
             Gdx.gl.glClearColor(0, 0, 0, 1);
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
             OrthographicCamera cam = new OrthographicCamera();
@@ -136,7 +200,15 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             call(cw, cwT, "a", true, 1.0f, "Krokorok", 33, 72.0f, 72, 93, "", Float.valueOf(0.12f), false, 1, null, Collections.emptyList(), false, 0);
             call(cw, cwT, "a", Arrays.asList(0, 0, 1, 3, 3, 3), (List) null);
             boolean moves = shot == 1;
-            if (shot == 2) {
+            if (shot >= 6) {
+                batch.end();
+                party(shot == 7);
+                batch.begin();
+            } else if (shot >= 3) {
+                batch.end();
+                bag(shot - 3);
+                batch.begin();
+            } else if (shot == 2) {
                 call(cw, cwT, "a", Arrays.asList("Krokorok used Sand Tomb!", "It's super effective!"), 1.0f, false, null, false);
             } else {
             Object panel = call(cw, cwT, "a", Collections.emptyList(), 1.0f, true, "What will Krokorok do?", moves);
@@ -164,7 +236,7 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             Pixmap pm = Pixmap.createFromFrameBuffer(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
             Pixmap flipped = new Pixmap(pm.getWidth(), pm.getHeight(), Pixmap.Format.RGBA8888);
             for (int y = 0; y < pm.getHeight(); y++) flipped.drawPixmap(pm, 0, y, pm.getWidth(), 1, 0, pm.getHeight() - 1 - y, pm.getWidth(), 1);
-            PixmapIO.writePNG(Gdx.files.absolute(outDir + "/battle-" + (shot == 2 ? "text" : moves ? "moves" : "command") + "-" + w + ".png"), flipped, 6, false);
+            PixmapIO.writePNG(Gdx.files.absolute(outDir + "/battle-" + (shot >= 6 ? "party" + (shot - 6) : shot >= 3 ? "bag" + (shot - 3) : shot == 2 ? "text" : moves ? "moves" : "command") + "-" + w + ".png"), flipped, 6, false);
             pm.dispose(); flipped.dispose();
         } catch (Throwable t) { failure = t; Gdx.app.exit(); }
     }
