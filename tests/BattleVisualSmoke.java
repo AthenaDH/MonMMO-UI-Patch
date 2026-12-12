@@ -199,6 +199,10 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             batch.begin();
             scene();
             Object win = rect(0, 0, w, h);
+            Class<?> dgb = Class.forName("com.monmmo.client.z.b.DarkGlassBattle");
+            dgb.getField("fakeOurs").set(null, Arrays.asList(0, 1, 0, 2, 3, 3));
+            dgb.getField("fakeTheirs").set(null, Arrays.asList(0));
+            dgb.getField("fakeTurn").set(null, 3);
             call(cw, cwT, "a", win, 2.0f);
             float s = (Float) call(cw, cwT, "b");
             // enemy + self boxes

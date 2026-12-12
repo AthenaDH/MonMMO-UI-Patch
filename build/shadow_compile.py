@@ -69,6 +69,7 @@ MODIFIED_REL = [
     "com/monmmo/client/z/b/ar.java",
     "com/monmmo/client/z/b/at.java",
     "com/monmmo/client/z/b/DarkGlassArt.java",
+    "com/monmmo/client/z/b/DarkGlassBattle.java",
 ]
 
 
