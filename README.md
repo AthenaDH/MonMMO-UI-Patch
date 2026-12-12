@@ -45,9 +45,12 @@ Current release: **v1.2.0**. See [release notes](RELEASE_NOTES_v1.2.0.md) for fi
   - **Auto Talk (Auto-Yes)**: Automatically advances multi-page NPC dialogue and selects **Yes** on `YES/NO` prompts.
   - Includes quick **Enable All** / **Disable All** toggles, persisted in `Preferences`.
 
-### 8. Standalone Windows Patcher App (`build/DarkGlassPatcher.cs`)
-- Compiles into a single self-contained executable (`dist/MonMMO-DarkGlass-Patcher.exe`) with `MonMMO-DarkGlass-Patch.jar` embedded.
-- Auto-detects the MonMMO installation, backs up `app\MonMMO.cfg` → `app\MonMMO.cfg.bak`, injects `app.classpath=$APPDIR\MonMMO-DarkGlass-Patch.jar`, and supports one-click **Restore Original UI**.
+### 8. The MonMMO Patcher (`build/DarkGlassPatcher.cs`)
+- A step-by-step wizard in the Dark Glass style: **Welcome** (choose *Launcher & Client Patch* or *Install Mods*) → **Options** (Install/Update or Restore, with a checkbox per part and its current status) → **Progress** (log, then *Launch* / *Close*).
+- **Client parts**, each its own jar on the `app\MonMMO.cfg` classpath so they can be turned on and off separately: Dark Glass HUD (`MonMMO-DarkGlass-Patch.jar`), title backgrounds (`MonMMO-DarkGlass-TitleArt.jar`), HD Minimap (`MonMMO-DarkGlass-Minimap1/2.jar`). The original cfg is kept as `MonMMO.cfg.bak`; Restore removes only the Dark Glass lines and jars.
+- **Dark Glass Launcher**: installs `monmmo-launcher-darkglass.exe` beside the untouched original in `%LOCALAPPDATA%\MonMMO Launcher` (optional desktop shortcut).
+- **Mods**: installs converted packages (`*-manifest.json` + `*.zip` from `build/mods`) found in `mods\` next to the exe, `MODS\converted`, or a folder picked in the wizard. No mod art is bundled. Every replaced game file is backed up to the package's `backupDir`; Uninstall puts them back. The old one-off HD Items backup (`item.before-hd`) is taken over automatically.
+- CLI: `--install` / `--restore`, `--mod-install <folder>` / `--mod-uninstall <folder>`, `--launcher-install` / `--launcher-remove`, each with optional `--dir <game folder>`.
 
 ---
 
@@ -76,10 +79,11 @@ Current release: **v1.2.0**. See [release notes](RELEASE_NOTES_v1.2.0.md) for fi
    ```bash
    python build/package_patch.py
    ```
-3. **Build standalone `dist/MonMMO-DarkGlass-Patcher.exe`**:
+3. **Build the patcher `dist/MonMMO-Patcher/`** (csc on Windows, mcs elsewhere):
    ```bash
-   python build/build_patcher.py
+   python build/build_patcher.py --jar <installed MonMMO-DarkGlass-Patch.jar> --payload <folder with minimap jars + launcher>
    ```
+   The HUD and title art jars are embedded; minimap jars and the launcher go to `payload\` next to the exe (or pass `--embed-all`).
 
 ### Integrating Directly into Upstream Source
 - The `37` modified/new Java files under `src/com/monmmo/client/` (listed in `MODIFIED_REL` inside `build/shadow_compile.py`) can be merged directly into the client source tree.
