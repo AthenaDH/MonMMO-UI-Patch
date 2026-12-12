@@ -64,13 +64,13 @@ MODIFIED_REL = [
     "com/monmmo/client/z/g/bi.java",
     "com/monmmo/client/z/g/EncounterTracker.java",
     "com/monmmo/client/z/b/al.java",
+    "com/monmmo/client/z/g/bo.java",
     "com/monmmo/client/z/b/cw.java",
     "com/monmmo/client/z/b/cx.java",
     "com/monmmo/client/z/b/ar.java",
     "com/monmmo/client/z/b/at.java",
     "com/monmmo/client/z/b/DarkGlassArt.java",
     "com/monmmo/client/z/b/DarkGlassBattle.java",
-    "com/monmmo/client/z/g/bo.java",
 ]
 
 # Outer class is rewritten, but these nested classes must come from the client jar (their
