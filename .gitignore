@@ -31,6 +31,7 @@ src/
 !src/com/monmmo/client/z/
 !src/com/monmmo/client/z/g/
 !src/com/monmmo/client/z/h/
+!src/com/monmmo/client/z/b/
 !src/com/monmmo/client/z/bs.java
 !src/com/monmmo/client/z/l.java
 !src/com/monmmo/client/z/bl.java
@@ -67,3 +68,6 @@ src/
 !src/com/monmmo/client/z/g/EncounterTracker.java
 !src/com/monmmo/client/z/h/n.java
 !src/com/monmmo/client/z/h/m.java
+!src/com/monmmo/client/z/b/al.java
+!src/com/monmmo/client/z/b/cw.java
+!src/com/monmmo/client/z/b/cx.java
