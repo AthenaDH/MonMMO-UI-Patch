@@ -108,6 +108,7 @@ public final class EncounterTracker {
     private static final int ACT_TEXT_DIALOGUE = 13;
     private static final int ACT_TEXT_BATTLE = 14;
     private static final int ACT_TEXT_ALL = 15;
+    private static final int ACT_TEXT_AUTOTALK = 16;
 
     private static boolean loaded;
     private static Preferences prefs;
@@ -157,6 +158,7 @@ public final class EncounterTracker {
     private static volatile java.lang.reflect.Method coPageDMethod;
     private static volatile java.lang.reflect.Method coPageSetWMethod;
     private static volatile java.lang.reflect.Method coPageSetCMethod;
+    private static volatile java.lang.reflect.Method coPageSetYMethod;
     private static volatile java.lang.reflect.Method coDLenMethod;
     private static volatile java.lang.reflect.Method coAdvanceMethod;
     private static volatile boolean aaBsLookedUp;
@@ -341,7 +343,9 @@ public final class EncounterTracker {
     }
 
     private static void pollInstantStrings() {
-        if (!HudLayout.isInstantDialogue()) {
+        boolean autoTalk = HudLayout.isAutoTalk();
+        boolean instantDlg = HudLayout.isInstantDialogue() || autoTalk;
+        if (!instantDlg) {
             return;
         }
         try {
@@ -369,43 +373,59 @@ public final class EncounterTracker {
             if (dlg == null) {
                 return;
             }
-            Object page = coLField.get(dlg);
-            if (page == null) {
-                return;
-            }
-            Class<?> pCls = page.getClass();
-            if (coPageClass != pCls) {
-                coPageClass = pCls;
-                coPageEMethod = pCls.getMethod("E"); coPageEMethod.setAccessible(true);
-                coPageGMethod = pCls.getMethod("G"); coPageGMethod.setAccessible(true);
-                coPageHMethod = pCls.getMethod("h"); coPageHMethod.setAccessible(true);
-                coPageAMethod = pCls.getMethod("A"); coPageAMethod.setAccessible(true);
-                coPageBMethod = pCls.getMethod("b"); coPageBMethod.setAccessible(true);
-                coPageDMethod = pCls.getMethod("D"); coPageDMethod.setAccessible(true);
-                coPageSetWMethod = pCls.getMethod("a", float.class); coPageSetWMethod.setAccessible(true);
-                coPageSetCMethod = pCls.getMethod("b", float.class); coPageSetCMethod.setAccessible(true);
-            }
-            boolean finished = Boolean.TRUE.equals(coPageEMethod.invoke(page));
-            if (!finished) {
-                Object dObj = coPageDMethod.invoke(page);
-                if (dObj != null) {
-                    if (coDLenMethod == null) {
-                        coDLenMethod = dObj.getClass().getMethod("c");
-                        coDLenMethod.setAccessible(true);
-                    }
-                    int len = ((Number)coDLenMethod.invoke(dObj)).intValue();
-                    coPageSetWMethod.invoke(page, (float)len);
-                    finished = Boolean.TRUE.equals(coPageEMethod.invoke(page));
+            for (int step = 0; step < 16; step++) {
+                Object page = coLField.get(dlg);
+                if (page == null) {
+                    return;
                 }
-            }
-            Object kindObj = coPageBMethod.invoke(page);
-            boolean isPlainText = kindObj instanceof Enum && ((Enum<?>)kindObj).ordinal() == 0;
-            boolean hasChoices = Boolean.TRUE.equals(coPageGMethod.invoke(page));
-            boolean hasExtra = Boolean.TRUE.equals(coPageHMethod.invoke(page));
-            boolean answered = Boolean.TRUE.equals(coPageAMethod.invoke(page));
-            if (finished && isPlainText && !hasChoices && !hasExtra && !answered) {
-                coPageSetCMethod.invoke(page, 1.0f);
-                coAdvanceMethod.invoke(dlg, com.monmmo.d.a.e);
+                Class<?> pCls = page.getClass();
+                if (coPageClass != pCls) {
+                    coPageClass = pCls;
+                    coPageEMethod = pCls.getMethod("E"); coPageEMethod.setAccessible(true);
+                    coPageGMethod = pCls.getMethod("G"); coPageGMethod.setAccessible(true);
+                    coPageHMethod = pCls.getMethod("h"); coPageHMethod.setAccessible(true);
+                    coPageAMethod = pCls.getMethod("A"); coPageAMethod.setAccessible(true);
+                    coPageBMethod = pCls.getMethod("b"); coPageBMethod.setAccessible(true);
+                    coPageDMethod = pCls.getMethod("D"); coPageDMethod.setAccessible(true);
+                    coPageSetWMethod = pCls.getMethod("a", float.class); coPageSetWMethod.setAccessible(true);
+                    coPageSetCMethod = pCls.getMethod("b", float.class); coPageSetCMethod.setAccessible(true);
+                    coPageSetYMethod = pCls.getMethod("b", int.class); coPageSetYMethod.setAccessible(true);
+                }
+                boolean finished = Boolean.TRUE.equals(coPageEMethod.invoke(page));
+                if (!finished) {
+                    Object dObj = coPageDMethod.invoke(page);
+                    if (dObj != null) {
+                        if (coDLenMethod == null) {
+                            coDLenMethod = dObj.getClass().getMethod("c");
+                            coDLenMethod.setAccessible(true);
+                        }
+                        int len = ((Number)coDLenMethod.invoke(dObj)).intValue();
+                        coPageSetWMethod.invoke(page, (float)len);
+                        finished = Boolean.TRUE.equals(coPageEMethod.invoke(page));
+                    }
+                }
+                Object kindObj = coPageBMethod.invoke(page);
+                int kindOrd = kindObj instanceof Enum ? ((Enum<?>)kindObj).ordinal() : -1;
+                boolean isPlainText = kindOrd == 0; // TEXT
+                boolean isYesNo = kindOrd == 1;     // YES_NO
+                boolean hasChoices = Boolean.TRUE.equals(coPageGMethod.invoke(page));
+                boolean hasExtra = Boolean.TRUE.equals(coPageHMethod.invoke(page));
+                boolean answered = Boolean.TRUE.equals(coPageAMethod.invoke(page));
+                if (!finished || answered) {
+                    return;
+                }
+                if (isPlainText && !hasChoices && !hasExtra) {
+                    coPageSetCMethod.invoke(page, 1.0f);
+                    coAdvanceMethod.invoke(dlg, com.monmmo.d.a.e);
+                    continue;
+                }
+                if (autoTalk && isYesNo) {
+                    coPageSetYMethod.invoke(page, 0);
+                    coPageSetCMethod.invoke(page, 1.0f);
+                    coAdvanceMethod.invoke(dlg, com.monmmo.d.a.e);
+                    continue;
+                }
+                return;
             }
         } catch (Throwable ignored) {
         }
@@ -533,7 +553,7 @@ public final class EncounterTracker {
         float gap = 5.0f * tScale;
 
         float winW = RangesKt.coerceIn(272.0f * tScale, 210.0f, Math.max(220.0f, viewportW - 28.0f));
-        float winH = pad * 2.0f + hdrH + gap + rowH * 3.0f + gap * 2.0f + 4.0f * tScale;
+        float winH = pad * 2.0f + hdrH + gap + rowH * 4.0f + gap * 3.0f + 4.0f * tScale;
         float defX = Math.max(14.0f, viewportW - winW - 14.0f);
         float defY = Math.max(72.0f, viewportH * 0.5f - winH * 0.5f);
         com.monmmo.client.z.l.a rect = HudLayout.placeScalable("text-menu", new com.monmmo.client.z.l.a(defX, defY, winW, winH), viewportW, viewportH);
@@ -554,13 +574,16 @@ public final class EncounterTracker {
 
         boolean dlgOn = HudLayout.isInstantDialogue();
         boolean batOn = HudLayout.isInstantBattleText();
-        boolean allOn = dlgOn && batOn;
+        boolean autoOn = HudLayout.isAutoTalk();
+        boolean allOn = dlgOn && batOn && autoOn;
 
         drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "NPC Dialogue (Skip)", dlgOn, smallScale, pointerX, pointerY, ACT_TEXT_DIALOGUE);
         curTop -= rowH + gap;
         drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "Battle Text (Instant)", batOn, smallScale, pointerX, pointerY, ACT_TEXT_BATTLE);
         curTop -= rowH + gap;
-        drawPill(l2, new com.monmmo.client.z.l.a(ix, curTop - rowH, iw, rowH), allOn ? "Disable All Instant Text" : "Enable All Instant Text", smallScale, pointerX, pointerY, allOn, false, ACT_TEXT_ALL, 0);
+        drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "Auto Talk (Auto-Yes)", autoOn, smallScale, pointerX, pointerY, ACT_TEXT_AUTOTALK);
+        curTop -= rowH + gap;
+        drawPill(l2, new com.monmmo.client.z.l.a(ix, curTop - rowH, iw, rowH), allOn ? "Disable All" : "Enable All", smallScale, pointerX, pointerY, allOn, false, ACT_TEXT_ALL, 0);
 
         HudLayout.drawControls(l2, "text-menu");
     }
@@ -1028,9 +1051,13 @@ public final class EncounterTracker {
             case ACT_TEXT_BATTLE:
                 HudLayout.setInstantBattleText(!HudLayout.isInstantBattleText());
                 break;
+            case ACT_TEXT_AUTOTALK:
+                HudLayout.setAutoTalk(!HudLayout.isAutoTalk());
+                break;
             case ACT_TEXT_ALL:
-                boolean targetState = !(HudLayout.isInstantDialogue() && HudLayout.isInstantBattleText());
+                boolean targetState = !(HudLayout.isInstantDialogue() && HudLayout.isInstantBattleText() && HudLayout.isAutoTalk());
                 HudLayout.setInstantStrings(targetState);
+                HudLayout.setAutoTalk(targetState);
                 break;
             default:
                 break;
