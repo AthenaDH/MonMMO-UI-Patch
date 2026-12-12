@@ -1546,29 +1546,58 @@ public final class cc {
         boolean isLead = n == 0 && !bl2;
         boolean isSelected = bl2 && n == this.k();
         boolean isFainted = !jd3.q() && jd3.h() <= 0;
+        boolean isShiny = jd3.s() && !jd3.q();
+        float shinyPulse = isShiny ? (0.5f + 0.5f * (float)Math.sin((System.currentTimeMillis() % 60000L) * 0.0045 + n * 1.1)) : 0.0f;
         Pair mousePair = this.B();
         boolean isHovered = !bl2 && mousePair != null && a2.a(((Number)mousePair.getFirst()).floatValue(), ((Number)mousePair.getSecond()).floatValue());
         Color cardFill = (isLead || isSelected || bl)
             ? this.v.a(0.243f, 0.192f, 0.408f, 0.92f)
             : (isFainted ? this.v.a(0.180f, 0.110f, 0.165f, 0.90f)
+            : (isShiny ? this.v.a(0.155f + 0.040f * shinyPulse, 0.140f + 0.030f * shinyPulse, 0.185f, 0.93f)
             : (isHovered ? this.v.a(0.133f, 0.153f, 0.267f, 0.92f)
-            : this.v.a(0.082f, 0.098f, 0.180f, 0.90f)));
-        Color cardBorder = (isLead || isSelected || bl)
-            ? this.v.a(0.741f, 0.604f, 1.000f, 1.00f)
-            : (isFainted ? this.v.a(0.976f, 0.502f, 0.576f, 0.90f)
-            : (isHovered ? this.v.a(0.620f, 0.640f, 0.800f, 0.95f)
-            : this.v.a(0.475f, 0.498f, 0.627f, 0.85f)));
+            : this.v.a(0.082f, 0.098f, 0.180f, 0.90f))));
+        Color cardBorder = isShiny && !isFainted
+            ? ((isLead || isSelected || bl)
+                ? this.v.a(0.95f, 0.78f + 0.14f * shinyPulse, 0.55f + 0.25f * shinyPulse, 1.00f)
+                : this.v.a(1.00f, 0.84f + 0.10f * shinyPulse, 0.34f + 0.18f * shinyPulse, 0.90f + 0.10f * shinyPulse))
+            : ((isLead || isSelected || bl)
+                ? this.v.a(0.741f, 0.604f, 1.000f, 1.00f)
+                : (isFainted ? this.v.a(0.976f, 0.502f, 0.576f, 0.90f)
+                : (isHovered ? this.v.a(0.620f, 0.640f, 0.800f, 0.95f)
+                : this.v.a(0.475f, 0.498f, 0.627f, 0.85f))));
         float radius = RangesKt.coerceAtMost((float)12.0f, (float)(Math.min(a2.c(), a2.d()) * 0.25f));
-        l2.a(cardFill, cardBorder, a2.a(), a2.b(), a2.c(), a2.d(), radius, 1.3f);
+        if (isShiny) {
+            float glowPad = this.a(2.0f);
+            l2.a(this.v.a(1.00f, 0.84f, 0.34f, 0.08f + 0.10f * shinyPulse), this.v.a(1.00f, 0.85f, 0.36f, 0.28f + 0.28f * shinyPulse), a2.a() - glowPad, a2.b() - glowPad, a2.c() + glowPad * 2.0f, a2.d() + glowPad * 2.0f, radius + glowPad, 1.4f);
+        }
+        l2.a(cardFill, cardBorder, a2.a(), a2.b(), a2.c(), a2.d(), radius, isShiny ? 1.55f : 1.3f);
 
         float padX = this.a(9.0f);
         float padY = this.a(6.0f);
         float iconSize = RangesKt.coerceAtLeast((float)Math.min(this.a(44.0f), a2.d() - padY * 2.0f), (float)16.0f);
         float f3 = a2.a() + padX;
         float f4 = a2.b() + (a2.d() - iconSize) / 2.0f;
-        l2.a(com.monmmo.client.z.m.a(this.c, jd3.d(), false, 2, null), f3, f4, iconSize, iconSize);
+        Texture monTex = this.c.a(jd3.d(), jd3.s());
+        if (isShiny) {
+            float cx = f3 + iconSize * 0.5f;
+            float cy = f4 + iconSize * 0.5f;
+            l2.a(this.v.a(1.00f, 0.86f, 0.36f, 0.16f + 0.14f * shinyPulse), this.v.a(1.00f, 0.88f, 0.42f, 0.35f + 0.25f * shinyPulse), f3 - this.a(2.0f), f4 - this.a(2.0f), iconSize + this.a(4.0f), iconSize + this.a(4.0f), (iconSize + this.a(4.0f)) * 0.5f, 1.0f);
+            double t = (System.currentTimeMillis() % 60000L) * 0.0055 + n * 1.7;
+            for (int si = 0; si < 3; si++) {
+                double ang = t + si * 2.094;
+                float spAlpha = 0.40f + 0.60f * (0.5f + 0.5f * (float)Math.sin(t * 2.1 + si * 2.3));
+                float sx = cx + (float)Math.cos(ang) * (iconSize * 0.46f);
+                float sy = cy + (float)Math.sin(ang) * (iconSize * 0.44f);
+                float arm = this.a(2.2f + 1.1f * spAlpha);
+                float th = this.a(1.2f);
+                Color spCol = this.v.a(1.00f, 0.94f, 0.52f, spAlpha);
+                l2.b(spCol, sx - arm, sy - th * 0.5f, arm * 2.0f, th);
+                l2.b(spCol, sx - th * 0.5f, sy - arm, th, arm * 2.0f);
+            }
+        }
+        l2.a(monTex, f3, f4, iconSize, iconSize);
         if (jd3.s()) {
-            fi.a.a(l2, com.monmmo.client.z.m.a(this.c, jd3.d(), false, 2, null), f3, f4, iconSize, iconSize);
+            fi.a.a(l2, monTex, f3, f4, iconSize, iconSize);
         }
         if (jd3.j() != 0 && !jd3.q()) {
             this.a(l2, jd3.j(), f3, f4, iconSize);
@@ -1661,7 +1690,7 @@ public final class cc {
         }
         jd jd3 = jd2;
         float f2 = this.a(48.0f);
-        l2.a(com.monmmo.client.z.m.a(this.c, jd3.d(), false, 2, null), this.p.d() - f2 / 2.0f, this.p.e() - f2 / 2.0f, f2, f2);
+        l2.a(this.c.a(jd3.d(), jd3.s()), this.p.d() - f2 / 2.0f, this.p.e() - f2 / 2.0f, f2, f2);
     }
 
     private final String f(int n) {
