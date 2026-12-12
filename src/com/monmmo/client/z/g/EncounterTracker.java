@@ -135,6 +135,9 @@ public final class EncounterTracker {
 
     private static volatile com.monmmo.client.z.l.a windowBounds;
     private static volatile com.monmmo.client.z.l.a pinStripBounds;
+    private static volatile com.monmmo.client.z.l.a battleToggleBounds;
+    private static volatile boolean battleHudExpanded;
+    private static volatile boolean wasBattleActive;
 
     private static volatile boolean aaBsLookedUp;
     private static volatile Field aaBsField;
@@ -193,10 +196,40 @@ public final class EncounterTracker {
                 return false;
             }
             Object bsObj = aaBsField.get(app);
-            return bsObj instanceof x && ((x)bsObj).a() != null;
+            boolean active = bsObj instanceof x && ((x)bsObj).a() != null;
+            if (active != wasBattleActive) {
+                wasBattleActive = active;
+                battleHudExpanded = false;
+                if (!active) {
+                    battleToggleBounds = null;
+                }
+            }
+            return active;
         } catch (Throwable ignored) {
             return false;
         }
+    }
+
+    public static boolean shouldHideHudForBattle() {
+        return isBattleActive() && !battleHudExpanded;
+    }
+
+    public static void renderBattleToggleBar(l l2, float fontScale, float viewportW, float viewportH, float pointerX, float pointerY) {
+        HudLayout.ensureInputInstalled();
+        float vScale = HudLayout.viewportScale(viewportW, viewportH);
+        float tScale = RangesKt.coerceIn(fontScale * 0.84f * vScale, 0.58f, 1.10f);
+        String label = battleHudExpanded ? "Hide HUD v" : "Show HUD ^";
+        float w = Math.max(92.0f * vScale, l2.a(label, tScale) + 22.0f * vScale);
+        float h = Math.max(22.0f * vScale, l2.a(tScale) + 10.0f * vScale);
+        float x = (viewportW - w) * 0.5f;
+        float y = 12.0f * vScale;
+        com.monmmo.client.z.l.a rect = new com.monmmo.client.z.l.a(x, y, w, h);
+        battleToggleBounds = rect;
+        boolean hover = pointerX >= 0.0f && rect.a(pointerX, pointerY);
+        Color fill = (battleHudExpanded || hover) ? ACCENT_FILL : PANEL_FILL;
+        Color border = (battleHudExpanded || hover) ? ACCENT_BORDER : PANEL_BORDER;
+        l2.a(fill, border, x, y, w, h, 8.0f, 1.15f);
+        l2.c((battleHudExpanded || hover) ? TEXT_BRIGHT : TEXT_MUTED, label, x + w * 0.5f, dj.a.a(l2, rect, tScale), tScale);
     }
 
     /** Polls active wild battle state once per frame; deduplicates per battle & enemy unit ID. */
@@ -706,6 +739,13 @@ public final class EncounterTracker {
     }
 
     public static boolean handleTouchDown(float uiX, float uiY, int button) {
+        com.monmmo.client.z.l.a bt = battleToggleBounds;
+        if (bt != null && isBattleActive() && bt.a(uiX, uiY)) {
+            if (button == 0) {
+                battleHudExpanded = !battleHudExpanded;
+            }
+            return true;
+        }
         com.monmmo.client.z.l.a win = windowBounds;
         if (win != null && win.a(uiX, uiY)) {
             if (button != 0) {

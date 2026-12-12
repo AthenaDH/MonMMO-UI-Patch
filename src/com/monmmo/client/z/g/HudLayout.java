@@ -588,6 +588,10 @@ public final class HudLayout {
         return newest != null ? (width ? newest.viewportW : newest.viewportH) : 1f;
     }
 
+    public static void ensureInputInstalled() {
+        installInput();
+    }
+
     private static void installInput() {
         try {
             if (Gdx.app != null && Gdx.app.getApplicationListener() instanceof com.monmmo.client.aa) {
