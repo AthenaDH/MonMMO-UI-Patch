@@ -11,6 +11,8 @@
  */
 package com.monmmo.client.z.g;
 
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.monmmo.client.z.bs;
 import com.monmmo.client.z.g.aw;
@@ -38,6 +40,51 @@ public final class dr {
     private dr() {
     }
 
+    // ---- Dark Glass: draggable scrollbars -------------------------------------------
+    // The client's Fluidity lists/grids only scroll with the wheel or keys; their scrollbar was
+    // drawn but could not be grabbed. Poll the pointer each frame: a press on (or near) the track
+    // starts a drag owned by that list's scroll state, and the thumb follows the pointer until
+    // the button is released. A press on the track away from the thumb jumps there.
+    private static cq dragOwner;
+    private static float dragGrab;
+
+    static boolean dragScroll(cq cq2, a track, ds ds2) {
+        if (Gdx.input == null || Gdx.graphics == null || track.d() <= 0.0f || ds2.e() <= 0) {
+            return false;
+        }
+        boolean down = Gdx.input.isButtonPressed(Input.Buttons.LEFT) || Gdx.input.isTouched();
+        if (!down) {
+            if (dragOwner == cq2) {
+                dragOwner = null;
+            }
+            return false;
+        }
+        float px = com.monmmo.client.z.cy.a.f();
+        float py = com.monmmo.client.z.cy.a.d() - (float)com.monmmo.client.z.cy.a.g();
+        a thumb = bh.a.a(track, ds2.c(), ds2.b(), ds2.a());
+        if (Gdx.input.justTouched()) {
+            float slop = Math.max(8.0f, 14.0f - track.c()) ;
+            boolean hit = px >= track.a() - slop && px <= track.f() + slop && py >= track.b() - 2.0f && py <= track.e() + 2.0f;
+            if (!hit) {
+                return false;
+            }
+            dragOwner = cq2;
+            // grab offset inside the thumb; outside it, centre the thumb on the pointer
+            dragGrab = (py >= thumb.b() && py <= thumb.e()) ? thumb.e() - py : thumb.d() / 2.0f;
+        }
+        if (dragOwner != cq2) {
+            return false;
+        }
+        float travel = track.d() - thumb.d();
+        if (travel <= 0.0f) {
+            return false;
+        }
+        float topOfThumb = py + dragGrab;
+        float frac = RangesKt.coerceIn((float)((track.e() - topOfThumb) / travel), (float)0.0f, (float)1.0f);
+        int target = Math.round(frac * (float)ds2.e());
+        return cq2.a(target - ds2.a());
+    }
+
     public final ds a(l l2, dt dt2, aw aw2, a a2, cq cq2, int n2, db db2, float f2, Function1 function1, Function1 function12, Function2 function2) {
         Function1 function13;
         int n3;
@@ -50,6 +97,9 @@ public final class dr {
         Intrinsics.checkNotNullParameter((Object)function2, (String)"");
         float f3 = RangesKt.coerceIn((float)f2, (float)1.0f, (float)RangesKt.coerceAtLeast((float)a2.d(), (float)1.0f));
         ds ds2 = cq2.a(a2, n2, f3);
+        if (ds2.f() && dr.dragScroll(cq2, bh.a.e(a2, db2), ds2)) {
+            ds2 = cq2.a(a2, n2, f3);
+        }
         if (n2 <= 0 || ds2.d() <= 0) {
             return ds2;
         }
@@ -66,7 +116,8 @@ public final class dr {
             l l4 = l3;
             dt dt4 = dt3;
             n3 = 0;
-            Function1 function16 = arg_0 -> dr.a(function15, ds2, ((Number)arg_0).intValue());
+            final ds ds2Final = ds2;
+            Function1 function16 = arg_0 -> dr.a(function15, ds2Final, ((Number)arg_0).intValue());
             dt3 = dt4;
             l3 = l4;
             list2 = list3;
@@ -128,6 +179,9 @@ public final class dr {
         }
         int n4 = dr.a(n2, n3);
         ds ds2 = cq2.a(a3, n4, f4);
+        if (ds2.f() && dr.dragScroll(cq2, bh.a.e(a2, db2), ds2)) {
+            ds2 = cq2.a(a3, n4, f4);
+        }
         float f5 = RangesKt.coerceAtLeast((float)((a3.c() - db2.e() * (float)(n3 - 1)) / (float)n3), (float)1.0f);
         int n5 = ds2.d();
         for (int i2 = 0; i2 < n5; ++i2) {
