@@ -59,6 +59,24 @@ public final class at {
         return at.dock(a2) != a2;
     }
 
+    // ---- overworld (field) party: the same screen, centred in the menu window, never docked ----
+    // bm opens this screen from the dock's Pokémon button with its own 4:3 window rectangle.
+    // Docking that rectangle like a battle window pushed the panel over the bottom dock (covering
+    // the Party button) and left an empty dark frame above it, so the field variants skip it.
+
+    public final com.monmmo.client.z.l.a fieldCard(com.monmmo.client.z.l.a a2, int n2) {
+        int[] xy = CARDS[n2];
+        return new b(a2).a(xy[0], xy[1], CW, CH);
+    }
+
+    public final com.monmmo.client.z.l.a fieldBack(com.monmmo.client.z.l.a a2) {
+        return new b(a2).a(RETURN[0], RETURN[1], RETURN[2], RETURN[3]);
+    }
+
+    public final void fieldParty(SpriteBatch sb, Texture white, c c2, com.monmmo.client.z.l.a a2, List list, int cursor, String prompt) {
+        this.dgPartyAt(sb, white, new ar.e(c2), a2, false, list, cursor, prompt, true, false, true);
+    }
+
     public final com.monmmo.client.z.l.a a(com.monmmo.client.z.l.a a2) {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
         return new b(at.dock(a2)).a(PROMPT[0], PROMPT[1], PROMPT[2], PROMPT[3]);
@@ -200,9 +218,13 @@ public final class at {
 
     /** Party grid with any ar.c font (public so the offscreen smoke test can drive it). */
     public final void dgParty(SpriteBatch sb, Texture white, ar.c font, com.monmmo.client.z.l.a a2, List list, int cursor, String prompt, boolean showReturn, boolean backdrop, boolean showPrompt) {
-        b m = new b(at.dock(a2));
+        this.dgPartyAt(sb, white, font, a2, true, list, cursor, prompt, showReturn, backdrop, showPrompt);
+    }
+
+    public final void dgPartyAt(SpriteBatch sb, Texture white, ar.c font, com.monmmo.client.z.l.a a2, boolean allowDock, List list, int cursor, String prompt, boolean showReturn, boolean backdrop, boolean showPrompt) {
+        b m = new b(allowDock ? at.dock(a2) : a2);
         sb.begin();
-        if (!at.docked(a2)) {
+        if (allowDock && !at.docked(a2)) {
             DarkGlassArt.fill(sb, white, DarkGlassArt.SHADOW, backdrop ? 0.45f : 0.25f, a2.a(), a2.b(), a2.c(), a2.d());
         }
         plate(sb, white, m, "panel-glass", 3.0f, 3.0f, 250.0f, 186.0f);
