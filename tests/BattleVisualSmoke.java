@@ -141,7 +141,7 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
         draw.invoke(ar, batch, white, as, font, battleRect(), st);
     }
 
-    private void party(boolean menu) throws Exception {
+    private void party(boolean menu, boolean field) throws Exception {
         Class<?> atT = Class.forName("com.monmmo.client.z.b.at");
         Object at = atT.getField("a").get(null);
         Object font = Class.forName("com.monmmo.client.z.b.ar$a").getConstructor(BitmapFont.class).newInstance(font());
@@ -160,6 +160,14 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
         for (Method k : atT.getMethods()) {
             if (k.getName().equals("dgParty")) draw = k;
             if (k.getName().equals("dgMenu")) menuDraw = k;
+        }
+        if (field) {
+            // overworld party (bm): centred 4:3 window, never docked, prompt in the header
+            float fh = Math.min(h * 0.8f - 8.0f, 576.0f), fw = fh * 256.0f / 192.0f;
+            Object fwin = rect((w - fw) / 2.0f, (h - fh) / 2.0f, fw, fh);
+            for (Method k : atT.getMethods()) if (k.getName().equals("dgPartyAt")) draw = k;
+            draw.invoke(at, batch, white, font, fwin, false, party, 0, "Choose a Pok\u00e9mon.", true, false, true);
+            return;
         }
         draw.invoke(at, batch, white, font, win, party, 1, "Choose a Pok\u00e9mon.", true, true, true);
         if (menu) menuDraw.invoke(at, batch, white, font, win, "Send out Magnemite?", Arrays.asList("Switch", "Summary", "Back"), 0, true);
@@ -190,7 +198,7 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             frame++;
             if (frame < 3) return;
             int shot = frame - 3; // 0 command, 1 moves, 2 battle text, 3 bag pockets, 4 bag items, 5 bag item
-            if (shot > 7) { Gdx.app.exit(); return; }
+            if (shot > 8) { Gdx.app.exit(); return; }
             Gdx.gl.glClearColor(0, 0, 0, 1);
             Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
             OrthographicCamera cam = new OrthographicCamera();
@@ -213,7 +221,7 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             boolean moves = shot == 1;
             if (shot >= 6) {
                 batch.end();
-                party(shot == 7);
+                party(shot == 7, shot == 8);
                 batch.begin();
             } else if (shot >= 3) {
                 batch.end();
@@ -247,7 +255,7 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             Pixmap pm = Pixmap.createFromFrameBuffer(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
             Pixmap flipped = new Pixmap(pm.getWidth(), pm.getHeight(), Pixmap.Format.RGBA8888);
             for (int y = 0; y < pm.getHeight(); y++) flipped.drawPixmap(pm, 0, y, pm.getWidth(), 1, 0, pm.getHeight() - 1 - y, pm.getWidth(), 1);
-            PixmapIO.writePNG(Gdx.files.absolute(outDir + "/battle-" + (shot >= 6 ? "party" + (shot - 6) : shot >= 3 ? "bag" + (shot - 3) : shot == 2 ? "text" : moves ? "moves" : "command") + "-" + w + ".png"), flipped, 6, false);
+            PixmapIO.writePNG(Gdx.files.absolute(outDir + "/battle-" + (shot == 8 ? "field-party" : shot >= 6 ? "party" + (shot - 6) : shot >= 3 ? "bag" + (shot - 3) : shot == 2 ? "text" : moves ? "moves" : "command") + "-" + w + ".png"), flipped, 6, false);
             pm.dispose(); flipped.dispose();
         } catch (Throwable t) { failure = t; Gdx.app.exit(); }
     }
