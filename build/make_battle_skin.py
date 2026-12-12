@@ -7,7 +7,7 @@ The PNGs replace same-named files of the client's built-in `skins/testmmo/` batt
 Run: python build/make_battle_skin.py   (needs Pillow)
 """
 from pathlib import Path
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 OUT = Path(__file__).resolve().parent.parent / "assets" / "battle-skin"
 SS = 4  # supersampling factor for smooth corners
@@ -91,13 +91,79 @@ def main():
 
 ICON_U = 24      # canvas px per icon-design px (the designs are on a 16-unit grid)
 ICON_OUT = 64    # cmd-* size: drawn with Linear filtering, so they stay crisp when scaled
-HD_OUT = 160     # hd-* size: the big bag / ball art in the bag and party headers
+HD_OUT = 256     # hd-* size: the big bag / ball art in the bag and party headers
 
 
 def save_icon(img, name):
     save(img.resize((ICON_OUT, ICON_OUT), Image.LANCZOS), name)
     if name in ("cmd-bag", "cmd-pokemon"):
         save(img.resize((HD_OUT, HD_OUT), Image.LANCZOS), "hd-" + name[4:])
+
+
+# ---- bag art -----------------------------------------------------------------
+def _hx(h, a=255):
+    h = h.lstrip('#'); return (int(h[0:2],16), int(h[2:4],16), int(h[4:6],16), a)
+
+def _vgrad(size, box, top, bot, radius):
+    W, H = size
+    g = Image.new('RGBA', size, (0,0,0,0)); d = ImageDraw.Draw(g)
+    x0,y0,x1,y1 = box
+    for y in range(int(y0), int(y1)+1):
+        t = (y-y0)/max(1,(y1-y0))
+        c = tuple(int(top[i]+(bot[i]-top[i])*t) for i in range(4))
+        d.line((x0,y,x1,y), fill=c)
+    m = Image.new('L', size, 0); ImageDraw.Draw(m).rounded_rectangle(box, radius, fill=255)
+    out = Image.new('RGBA', size, (0,0,0,0)); out.paste(g, (0,0), m); return out
+
+def bag_art(S=1024):
+    u = S/32.0
+    img = Image.new('RGBA', (S,S), (0,0,0,0))
+    ink = _hx('140F2A')
+    # soft drop shadow
+    sh = Image.new('RGBA', (S,S), (0,0,0,0))
+    ImageDraw.Draw(sh).ellipse((7*u, 27.2*u, 25*u, 30.4*u), fill=(0,0,0,110))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(u*0.8)))
+    d = ImageDraw.Draw(img)
+    # top handle
+    d.rounded_rectangle((11*u, 2*u, 21*u, 9*u), 3.4*u, outline=ink, width=int(2.2*u))
+    d.rounded_rectangle((11.6*u, 2.6*u, 20.4*u, 8.4*u), 2.9*u, outline=_hx('E9C46A'), width=int(1.0*u))
+    # side pockets
+    for x0 in (3.2*u, 24.0*u):
+        box = (x0, 14*u, x0+4.8*u, 25.5*u)
+        d.rounded_rectangle(box, 2*u, fill=ink)
+        img.alpha_composite(_vgrad((S,S), (box[0]+0.6*u, box[1]+0.6*u, box[2]-0.6*u, box[3]-0.6*u), _hx('5B49A8'), _hx('3A2E78'), 1.6*u))
+        d = ImageDraw.Draw(img)
+    # body
+    body = (5.6*u, 7*u, 26.4*u, 28.2*u)
+    d.rounded_rectangle(body, 6*u, fill=ink)
+    img.alpha_composite(_vgrad((S,S), (body[0]+0.8*u, body[1]+0.8*u, body[2]-0.8*u, body[3]-0.8*u), _hx('6E59C8'), _hx('3B2F7E'), 5.3*u))
+    d = ImageDraw.Draw(img)
+    # front pocket
+    pk = (9*u, 18.4*u, 23*u, 25.6*u)
+    d.rounded_rectangle(pk, 2.6*u, fill=ink)
+    img.alpha_composite(_vgrad((S,S), (pk[0]+0.6*u, pk[1]+0.6*u, pk[2]-0.6*u, pk[3]-0.6*u), _hx('4C3D97'), _hx('33296C'), 2.1*u))
+    d = ImageDraw.Draw(img)
+    d.line((10.4*u, 20.4*u, 21.6*u, 20.4*u), fill=_hx('E9C46A', 200), width=int(0.5*u))  # stitched zip line
+    # flap
+    fl = (6.6*u, 8*u, 25.4*u, 16.6*u)
+    d.rounded_rectangle(fl, 5*u, fill=ink)
+    img.alpha_composite(_vgrad((S,S), (fl[0]+0.7*u, fl[1]+0.7*u, fl[2]-0.7*u, fl[3]-0.7*u), _hx('8A75E0'), _hx('5845A8'), 4.4*u))
+    d = ImageDraw.Draw(img)
+    # gold rim on flap edge
+    d.rounded_rectangle((7.4*u, 8.8*u, 24.6*u, 15.8*u), 4.3*u, outline=_hx('E9C46A', 150), width=int(0.45*u))
+    # strap + clasp
+    d.rounded_rectangle((14.4*u, 13*u, 17.6*u, 19.8*u), 1.0*u, fill=ink)
+    d.rounded_rectangle((14.9*u, 13.3*u, 17.1*u, 19.3*u), 0.7*u, fill=_hx('2A2160'))
+    d.rounded_rectangle((13.2*u, 15.4*u, 18.8*u, 19.6*u), 1.3*u, fill=ink)
+    img.alpha_composite(_vgrad((S,S), (13.8*u, 16.0*u, 18.2*u, 19.0*u), _hx('FFE59A'), _hx('C9962F'), 0.9*u))
+    d = ImageDraw.Draw(img)
+    d.ellipse((15.3*u, 16.9*u, 16.7*u, 18.3*u), fill=ink)
+    # glass sheen on flap and body
+    sheen = Image.new('RGBA', (S,S), (0,0,0,0)); sd = ImageDraw.Draw(sheen)
+    sd.rounded_rectangle((8.4*u, 9.2*u, 18*u, 10.6*u), 0.7*u, fill=(255,255,255,70))
+    sd.rounded_rectangle((7.4*u, 18*u, 8.4*u, 25*u), 0.5*u, fill=(255,255,255,45))
+    img.alpha_composite(sheen.filter(ImageFilter.GaussianBlur(u*0.25)))
+    return img
 
 
 def star():
@@ -139,28 +205,8 @@ def icons():
         d.ellipse(((gx + (1 if not flip else -2)) * u, (gy + (1 if not flip else 1)) * u, (gx + (2.6 if not flip else -0.4)) * u, (gy + 2.6) * u), fill=hex_rgba("8C5A2B"))
     save_icon(img, "cmd-fight")
 
-    # Bag: tan backpack with a carry loop, side pockets, a flap, buckle and a soft sheen.
-    img = canvas(); d = ImageDraw.Draw(img)
-    ink = hex_rgba("4A2E16")
-    d.rounded_rectangle((5.2 * u, 1.2 * u, 10.8 * u, 5.2 * u), 1.8 * u, outline=ink, width=int(1.1 * u))
-    d.rounded_rectangle((1.4 * u, 7.2 * u, 3.6 * u, 13.2 * u), 1 * u, fill=hex_rgba("A86E30"), outline=ink, width=int(0.7 * u))
-    d.rounded_rectangle((12.4 * u, 7.2 * u, 14.6 * u, 13.2 * u), 1 * u, fill=hex_rgba("A86E30"), outline=ink, width=int(0.7 * u))
-    body = (2.6 * u, 4 * u, 13.4 * u, 14.8 * u)
-    grad = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-    gd = ImageDraw.Draw(grad)
-    for yy in range(int(body[1]), int(body[3])):
-        t = (yy - body[1]) / (body[3] - body[1])
-        gd.line((body[0], yy, body[2], yy), fill=lerp(hex_rgba("E0A55A"), hex_rgba("B0712F"), t))
-    mask = Image.new("L", (S, S), 0)
-    ImageDraw.Draw(mask).rounded_rectangle(body, 3 * u, fill=255)
-    img.paste(grad, (0, 0), mask)
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle(body, 3 * u, outline=ink, width=int(0.8 * u))
-    d.rounded_rectangle((3.4 * u, 4.6 * u, 12.6 * u, 8.8 * u), 2.2 * u, fill=hex_rgba("9C6229"), outline=ink, width=int(0.7 * u))
-    d.line((4.2 * u, 5.4 * u, 11.8 * u, 5.4 * u), fill=hex_rgba("FFFFFF", 0.18), width=int(0.5 * u))
-    d.rounded_rectangle((7 * u, 7.6 * u, 9 * u, 10.2 * u), 0.5 * u, fill=hex_rgba("F2CF72"), outline=ink, width=int(0.4 * u))
-    d.rounded_rectangle((4.6 * u, 10.6 * u, 11.4 * u, 13.8 * u), 1.6 * u, outline=hex_rgba("7A4E24"), width=int(0.6 * u))
-    d.arc((3.4 * u, 5 * u, 7 * u, 14 * u), 170, 230, fill=hex_rgba("FFFFFF", 0.22), width=int(0.6 * u))
+    # Bag: Dark Glass backpack (violet body, gold handle and clasp), see bag_art().
+    img = bag_art()
     save_icon(img, "cmd-bag")
 
     # Pokemon: a capture ball.
