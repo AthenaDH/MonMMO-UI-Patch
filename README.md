@@ -4,6 +4,8 @@ A non-destructive UI/UX overhaul and quality-of-life patch for **MonMMO (0.2.222
 
 > **Quick Install:** Download `MonMMO-DarkGlass-Patcher.exe` (or `MonMMO-DarkGlass-Patch.jar`) from the [Latest Release](https://github.com/AthenaDH/MonMMO-UI-Patch/releases/latest).
 
+Current release: **v1.2.0**. See [release notes](RELEASE_NOTES_v1.2.0.md) for fixes and known limits.
+
 ---
 
 ## What We Built
@@ -18,7 +20,7 @@ A non-destructive UI/UX overhaul and quality-of-life patch for **MonMMO (0.2.222
 - **Unified Link Party Extension**: Suppresses the overlapping legacy floating Link Party overlay (`bi.java`) and extends the same Dark Glass Trainer Bar downwards when players join your Link Party — showing each member's **avatar**, **name**, leader star, and **6-slot Pokémon team** (no badges, no duplicate self row), plus a quick Link Party settings gear (`⚙`) button and member click actions (Whisper / Make leader / Remove).
 
 ### 3. HD Top-Right Minimap & Separate Encounters Drawer (`MinimapWidget.java`)
-- **High-Resolution Floor/Route Minimap**: Quantized PNG-8 16px/tile minimap assets (`minimap data/monmap-data/`), live player marker, other players (red dots), undefeated challenging NPC trainers (amber-gold markers + sightlines), facility pins, and live radar counts (`P` / `!`).
+- **High-Resolution Floor/Route Minimap**: Quantized PNG-8 16px/tile minimap assets (`minimap data/monmap-data/`), a pulsing self marker, other players (blue-capped heads), ordinary NPCs outside cities and towns (red dots), Cut bushes (green markers), item balls (Pokéball icons), battle-ready trainers (amber-gold markers + sightlines), facility pins, and live radar counts (`P` / `!`). Talk-only NPCs are hidden in cities, towns, villages, and their named interiors; sign, Rock Smash rock, and Snorlax entity markers are hidden. Trainers already fought are hidden until the game marks them ready for a rematch.
 - **Header & Footer**: Shows route/map name, coordinates, region, in-game time, and season above the map; active field ability + effect, `Wild`/`Surf` drawer toggle pill, `Tracker` toggle pill, and `Text` (Instant Strings) toggle pill below the map.
 - **Separate Encounters Drawer**: Independently resizable/movable drawer below the HUD displaying all wild/surf species for the current route/building with sprites, levels, and encounter percentages.
 

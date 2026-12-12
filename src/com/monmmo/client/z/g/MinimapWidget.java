@@ -2,6 +2,7 @@ package com.monmmo.client.z.g;
 
 import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.Preferences;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
@@ -19,10 +20,12 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import kotlin.ranges.RangesKt;
 
 /**
@@ -55,13 +58,14 @@ public final class MinimapWidget {
     private static final Color PLAYER_RING = Color.WHITE;
     private static final Color PLAYER_CORE = new Color(0.424f, 0.933f, 0.667f, 1.0f);
     private static final Color OTHER_PLAYER = new Color(0.960f, 0.220f, 0.260f, 0.98f);
-    private static final Color BEATEN_TRAINER_PIN = new Color(0.240f, 0.880f, 0.440f, 0.98f);
     private static final Color POKEBALL_RED = new Color(0.920f, 0.220f, 0.240f, 1.0f);
     private static final Color PLAYER_HEAD_SKIN = new Color(0.960f, 0.800f, 0.640f, 1.0f);
     private static final Color PLAYER_HEAD_CAP = new Color(0.320f, 0.680f, 1.000f, 1.0f);
     private static final Color TRAINER_PIN = new Color(1.000f, 0.680f, 0.160f, 0.98f);
     private static final Color TRAINER_CORE = new Color(1.000f, 0.930f, 0.620f, 1.0f);
     private static final Color TRAINER_SIGHT = new Color(1.000f, 0.680f, 0.180f, 0.34f);
+    private static final Color CUT_TREE_PIN = new Color(0.235f, 0.720f, 0.345f, 1.0f);
+    private static final Color CUT_TREE_LIGHT = new Color(0.570f, 0.900f, 0.425f, 1.0f);
     private static final Color ABILITY_TEXT = new Color(0.980f, 0.855f, 0.440f, 1.0f);
     private static final Color PIN_CENTER = new Color(0.973f, 0.318f, 0.286f, 0.95f);
     private static final Color PIN_MART = new Color(0.345f, 0.651f, 1.000f, 0.95f);
@@ -115,20 +119,20 @@ public final class MinimapWidget {
     private static volatile Field aaMapField;
     private static volatile Field aaEntitiesField;
     private static volatile Field aaTrainersField;
-    private static volatile Field aaBeatenField;
     private static volatile Class<?> entityMethodsClass;
     private static volatile java.lang.reflect.Method entMatchMapMethod;
     private static volatile java.lang.reflect.Method entPosXMethod;
     private static volatile java.lang.reflect.Method entPosYMethod;
     private static volatile java.lang.reflect.Method entFacingMethod;
-    private static volatile java.lang.reflect.Method entLookMethod;
-    private static volatile java.lang.reflect.Method entHiddenMethod;
+    private static volatile java.lang.reflect.Method entNameMethod;
     private static volatile java.lang.reflect.Method entSpriteSheetMethod;
     private static volatile java.lang.reflect.Method entSpriteIdMethod;
-    private static volatile java.lang.reflect.Method entAppearanceMethod;
-    private static volatile java.lang.reflect.Method entCharIdMethod;
+    private static volatile java.lang.reflect.Method entObjectIdMethod;
+    private static volatile java.lang.reflect.Method entSignMethod;
     private static volatile Class<?> trainerMethodsClass;
     private static volatile java.lang.reflect.Method trainerRangeMethod;
+    private static volatile Preferences trainerMarkerPreferences;
+    private static final Set<String> knownTrainerKeys = new HashSet<String>();
 
     private boolean catalogLoaded;
     private final Map<String, MapMeta> maps = new HashMap<String, MapMeta>();
@@ -139,7 +143,7 @@ public final class MinimapWidget {
     private final List<LiveMarker> liveTrainers = new ArrayList<LiveMarker>(16);
     private final List<LiveMarker> livePlayers = new ArrayList<LiveMarker>(32);
     private final List<LiveMarker> liveNpcs = new ArrayList<LiveMarker>(32);
-    private final List<LiveMarker> liveBeatenTrainers = new ArrayList<LiveMarker>(16);
+    private final List<LiveMarker> liveCutTrees = new ArrayList<LiveMarker>(16);
     private final List<LiveMarker> livePokeballs = new ArrayList<LiveMarker>(16);
     private final TextureRegion drawRegion = new TextureRegion();
     private final Color pulseColor = new Color(0.424f, 0.933f, 0.667f, 0.32f);
@@ -675,14 +679,14 @@ public final class MinimapWidget {
             }
         }
 
-        // Live undefeated trainers, battled trainers, NPCs, pokeballs, & other real players
+        // Keep city and town maps clear of talk-only NPC markers.
         this.liveTrainers.clear();
         this.livePlayers.clear();
         this.liveNpcs.clear();
-        this.liveBeatenTrainers.clear();
+        this.liveCutTrees.clear();
         this.livePokeballs.clear();
-        collectLiveEntities(readout.d(), readout.e(), this.liveTrainers, this.livePlayers,
-            this.liveNpcs, this.liveBeatenTrainers, this.livePokeballs);
+        collectLiveEntities(readout.a(), readout.d(), readout.e(), !isSettlementMap(routeTitle),
+            this.liveTrainers, this.livePlayers, this.liveNpcs, this.liveCutTrees, this.livePokeballs);
 
         for (int i = 0; i < this.liveTrainers.size(); i++) {
             LiveMarker tr = this.liveTrainers.get(i);
@@ -722,18 +726,6 @@ public final class MinimapWidget {
             }
         }
 
-        for (int i = 0; i < this.liveBeatenTrainers.size(); i++) {
-            LiveMarker bt = this.liveBeatenTrainers.get(i);
-            float btTileX = (float)bt.x + 0.5f;
-            float btTileY = (float)bt.y + 0.5f;
-            if (btTileX >= viewLeft && btTileX <= viewLeft + viewW && btTileY >= viewTop && btTileY <= viewTop + viewH) {
-                float btX = imgX + ((btTileX - viewLeft) / viewW) * imgW;
-                float btY = imgY + (1.0f - (btTileY - viewTop) / viewH) * imgH;
-                l2.c(PLAYER_DARK, btX, btY, 3.0f);
-                l2.c(BEATEN_TRAINER_PIN, btX, btY, 2.05f);
-            }
-        }
-
         for (int i = 0; i < this.liveNpcs.size(); i++) {
             LiveMarker npc = this.liveNpcs.get(i);
             float nTileX = (float)npc.x + 0.5f;
@@ -741,8 +733,22 @@ public final class MinimapWidget {
             if (nTileX >= viewLeft && nTileX <= viewLeft + viewW && nTileY >= viewTop && nTileY <= viewTop + viewH) {
                 float nX = imgX + ((nTileX - viewLeft) / viewW) * imgW;
                 float nY = imgY + (1.0f - (nTileY - viewTop) / viewH) * imgH;
-                l2.c(PLAYER_DARK, nX, nY, 3.0f);
-                l2.c(OTHER_PLAYER, nX, nY, 2.05f);
+                l2.c(PLAYER_DARK, nX, nY, 4.7f);
+                l2.c(OTHER_PLAYER, nX, nY, 3.45f);
+                l2.c(Color.WHITE, nX, nY, 1.15f);
+            }
+        }
+
+        for (int i = 0; i < this.liveCutTrees.size(); i++) {
+            LiveMarker tree = this.liveCutTrees.get(i);
+            float tileX = (float)tree.x + 0.5f;
+            float tileY = (float)tree.y + 0.5f;
+            if (tileX >= viewLeft && tileX <= viewLeft + viewW && tileY >= viewTop && tileY <= viewTop + viewH) {
+                float x = imgX + ((tileX - viewLeft) / viewW) * imgW;
+                float y = imgY + (1.0f - (tileY - viewTop) / viewH) * imgH;
+                l2.c(PLAYER_DARK, x, y, 4.8f);
+                l2.c(CUT_TREE_PIN, x, y, 3.5f);
+                l2.c(CUT_TREE_LIGHT, x - 1.2f, y + 1.0f, 1.3f);
             }
         }
 
@@ -753,12 +759,12 @@ public final class MinimapWidget {
             if (pbTileX >= viewLeft && pbTileX <= viewLeft + viewW && pbTileY >= viewTop && pbTileY <= viewTop + viewH) {
                 float pbX = imgX + ((pbTileX - viewLeft) / viewW) * imgW;
                 float pbY = imgY + (1.0f - (pbTileY - viewTop) / viewH) * imgH;
-                l2.c(PLAYER_DARK, pbX, pbY, 3.8f);
-                l2.c(Color.WHITE, pbX, pbY, 2.9f);
-                l2.b(POKEBALL_RED, pbX - 2.6f, pbY, 5.2f, 2.5f);
-                l2.b(PLAYER_DARK, pbX - 2.9f, pbY - 0.55f, 5.8f, 1.1f);
-                l2.c(PLAYER_DARK, pbX, pbY, 1.45f);
-                l2.c(Color.WHITE, pbX, pbY, 0.90f);
+                l2.c(PLAYER_DARK, pbX, pbY, 5.2f);
+                l2.c(Color.WHITE, pbX, pbY, 4.05f);
+                l2.b(POKEBALL_RED, pbX - 3.75f, pbY, 7.5f, 3.55f);
+                l2.b(PLAYER_DARK, pbX - 4.0f, pbY - 0.65f, 8.0f, 1.3f);
+                l2.c(PLAYER_DARK, pbX, pbY, 1.9f);
+                l2.c(Color.WHITE, pbX, pbY, 1.15f);
             }
         }
 
@@ -769,10 +775,10 @@ public final class MinimapWidget {
             if (plTileX >= viewLeft && plTileX <= viewLeft + viewW && plTileY >= viewTop && plTileY <= viewTop + viewH) {
                 float plX = imgX + ((plTileX - viewLeft) / viewW) * imgW;
                 float plY = imgY + (1.0f - (plTileY - viewTop) / viewH) * imgH;
-                l2.c(PLAYER_DARK, plX, plY, 3.9f);
-                l2.c(PLAYER_HEAD_SKIN, plX, plY - 0.35f, 2.75f);
-                l2.b(PLAYER_HEAD_CAP, plX - 2.8f, plY + 0.45f, 5.6f, 2.2f);
-                l2.b(Color.WHITE, plX - 1.15f, plY + 1.0f, 2.3f, 0.85f);
+                l2.c(PLAYER_DARK, plX, plY, 5.2f);
+                l2.c(PLAYER_HEAD_SKIN, plX, plY - 0.75f, 3.65f);
+                l2.b(PLAYER_HEAD_CAP, plX - 3.9f, plY + 0.6f, 7.8f, 3.0f);
+                l2.b(Color.WHITE, plX - 1.5f, plY + 1.45f, 3.0f, 1.0f);
             }
         }
 
@@ -1130,12 +1136,9 @@ public final class MinimapWidget {
         return null;
     }
 
-    private static void collectLiveEntities(int bank, int map, List<LiveMarker> trainersOut, List<LiveMarker> playersOut) {
-        collectLiveEntities(bank, map, trainersOut, playersOut, null, null, null);
-    }
-
-    private static void collectLiveEntities(int bank, int map, List<LiveMarker> trainersOut, List<LiveMarker> playersOut,
-            List<LiveMarker> npcsOut, List<LiveMarker> beatenOut, List<LiveMarker> pokeballsOut) {
+    private static void collectLiveEntities(String character, int bank, int map, boolean showOrdinaryNpcs,
+            List<LiveMarker> trainersOut, List<LiveMarker> playersOut,
+            List<LiveMarker> npcsOut, List<LiveMarker> cutTreesOut, List<LiveMarker> pokeballsOut) {
         try {
             ApplicationListener app = Gdx.app != null ? Gdx.app.getApplicationListener() : null;
             if (!(app instanceof com.monmmo.client.aa)) {
@@ -1160,12 +1163,6 @@ public final class MinimapWidget {
                     aaMapField = fMap;
                     aaEntitiesField = fEntities;
                     aaTrainersField = fTrainers;
-                    try {
-                        Field fBeaten = aaCls.getDeclaredField("hi");
-                        fBeaten.setAccessible(true);
-                        aaBeatenField = fBeaten;
-                    } catch (Throwable ignored) {
-                    }
                 } catch (Throwable ignored) {
                 }
             }
@@ -1189,29 +1186,6 @@ public final class MinimapWidget {
                     trainers = (Map<?, ?>)trainersObj;
                 }
             }
-            java.util.HashSet<Long> beatenIds = null;
-            if (aaBeatenField != null) {
-                Object beatenObj = aaBeatenField.get(app);
-                if (beatenObj instanceof java.util.Collection) {
-                    for (Object bItem : (java.util.Collection<?>)beatenObj) {
-                        Long idVal = null;
-                        if (bItem instanceof kotlin.Pair) {
-                            Object sec = ((kotlin.Pair<?, ?>)bItem).getSecond();
-                            if (sec instanceof Long) {
-                                idVal = (Long)sec;
-                            }
-                        } else if (bItem instanceof Long) {
-                            idVal = (Long)bItem;
-                        }
-                        if (idVal != null) {
-                            if (beatenIds == null) {
-                                beatenIds = new java.util.HashSet<Long>();
-                            }
-                            beatenIds.add(idVal);
-                        }
-                    }
-                }
-            }
             long localId = aaLocalIdField != null ? aaLocalIdField.getLong(app) : -1L;
 
             if (trainers != null && !trainers.isEmpty()) {
@@ -1227,6 +1201,9 @@ public final class MinimapWidget {
                     }
                     if (!((Boolean)entMatchMapMethod.invoke(ent, bank, map)).booleanValue()) {
                         continue;
+                    }
+                    if (key instanceof Number) {
+                        rememberTrainer(character, bank, map, ((Number)key).longValue());
                     }
                     int tx = ((Integer)entPosXMethod.invoke(ent)).intValue();
                     int ty = ((Integer)entPosYMethod.invoke(ent)).intValue();
@@ -1254,20 +1231,11 @@ public final class MinimapWidget {
                 if (!((Boolean)entMatchMapMethod.invoke(ent, bank, map)).booleanValue()) {
                     continue;
                 }
+                if (entSignMethod != null && ((Boolean)entSignMethod.invoke(ent)).booleanValue()) {
+                    continue;
+                }
                 int px = ((Integer)entPosXMethod.invoke(ent)).intValue();
                 int py = ((Integer)entPosYMethod.invoke(ent)).intValue();
-                if (beatenIds != null && beatenIds.contains(key)) {
-                    if (beatenOut != null) {
-                        beatenOut.add(new LiveMarker(px, py, 0, 0));
-                    }
-                    continue;
-                }
-                String appStr = entAppearanceMethod != null ? (String)entAppearanceMethod.invoke(ent) : null;
-                long charId = entCharIdMethod != null ? ((Long)entCharIdMethod.invoke(ent)).longValue() : 0L;
-                if ((appStr != null && !appStr.isEmpty()) || charId > 0L) {
-                    playersOut.add(new LiveMarker(px, py, 0, 0));
-                    continue;
-                }
                 int sheet = entSpriteSheetMethod != null ? ((Integer)entSpriteSheetMethod.invoke(ent)).intValue() : -1;
                 int sprId = entSpriteIdMethod != null ? ((Integer)entSpriteIdMethod.invoke(ent)).intValue() : -1;
                 if ((sheet == 0 && sprId == 92) || (sheet == 1 && sprId == 59)) {
@@ -1276,12 +1244,84 @@ public final class MinimapWidget {
                     }
                     continue;
                 }
-                if (npcsOut != null) {
+                if ((sheet == 0 && sprId == 95) || (sheet == 1 && sprId == 82)) {
+                    if (cutTreesOut != null) {
+                        cutTreesOut.add(new LiveMarker(px, py, 0, 0));
+                    }
+                    continue;
+                }
+                if (isSceneryObject(sheet, sprId)) {
+                    continue;
+                }
+                String name = entNameMethod != null ? (String)entNameMethod.invoke(ent) : null;
+                long objectId = entObjectIdMethod != null ? ((Long)entObjectIdMethod.invoke(ent)).longValue() : -1L;
+                // Other players are spawned with a name and no NPC graphics/object ID.
+                // Named local actors still have real overworld graphics and remain NPCs.
+                if (objectId == 0L && sheet == 0 && sprId == 0 && name != null && !name.isEmpty()) {
+                    playersOut.add(new LiveMarker(px, py, 0, 0));
+                    continue;
+                }
+                if (wasTrainer(character, bank, map, ((Long)key).longValue())) {
+                    // A won battle removes this NPC from the active trainer map.
+                    // A rematch packet adds it again, so the active branch shows it.
+                    continue;
+                }
+                if (showOrdinaryNpcs && npcsOut != null) {
                     npcsOut.add(new LiveMarker(px, py, 0, 0));
                 }
             }
         } catch (Throwable ignored) {
         }
+    }
+
+    private static boolean isSceneryObject(int sheet, int spriteId) {
+        // IDs from baked/sprites: Rock Smash rocks, signs and Snorlax.
+        return (sheet == 0 && (spriteId == 96 || spriteId == 102 || spriteId == 103 || spriteId == 109))
+            || (sheet == 1 && spriteId == 86);
+    }
+
+    private static String trainerKey(String character, int bank, int map, long entityId) {
+        return "minimap.trainer." + character + '.' + bank + '.' + map + '.' + entityId;
+    }
+
+    private static Preferences trainerPreferences() {
+        try {
+            if (trainerMarkerPreferences == null && Gdx.app != null) {
+                trainerMarkerPreferences = Gdx.app.getPreferences("monmmo-darkglass-hud");
+            }
+        } catch (RuntimeException ignored) {
+            return null;
+        }
+        return trainerMarkerPreferences;
+    }
+
+    private static void rememberTrainer(String character, int bank, int map, long entityId) {
+        if (character == null || character.isEmpty()) return;
+        String key = trainerKey(character, bank, map, entityId);
+        if (!knownTrainerKeys.add(key)) return;
+        Preferences prefs = trainerPreferences();
+        try {
+            if (prefs != null && !prefs.getBoolean(key, false)) {
+                prefs.putBoolean(key, true);
+                prefs.flush();
+            }
+        } catch (RuntimeException ignored) {
+            // The session cache still keeps defeated trainers hidden.
+        }
+    }
+
+    private static boolean wasTrainer(String character, int bank, int map, long entityId) {
+        if (character == null || character.isEmpty()) return false;
+        String key = trainerKey(character, bank, map, entityId);
+        if (knownTrainerKeys.contains(key)) return true;
+        Preferences prefs = trainerPreferences();
+        try {
+            if (prefs == null || !prefs.getBoolean(key, false)) return false;
+        } catch (RuntimeException ignored) {
+            return false;
+        }
+        knownTrainerKeys.add(key);
+        return true;
     }
 
     private static boolean ensureEntityMethods(Object ent) {
@@ -1294,12 +1334,11 @@ public final class MinimapWidget {
             entPosXMethod = cls.getMethod("b");
             entPosYMethod = cls.getMethod("c");
             entFacingMethod = cls.getMethod("d");
-            entLookMethod = cls.getMethod("f");
-            entSpriteSheetMethod = cls.getMethod("g");
-            entSpriteIdMethod = cls.getMethod("h");
-            entCharIdMethod = cls.getMethod("n");
-            entAppearanceMethod = cls.getMethod("v");
-            entHiddenMethod = cls.getMethod("x");
+            entNameMethod = cls.getMethod("a");
+            entSpriteSheetMethod = cls.getMethod("o");
+            entSpriteIdMethod = cls.getMethod("p");
+            entObjectIdMethod = cls.getMethod("n");
+            entSignMethod = cls.getMethod("x");
             entityMethodsClass = cls;
             return true;
         } catch (Throwable ignored) {
@@ -1531,6 +1570,14 @@ public final class MinimapWidget {
         } catch (Throwable ignored) {
             return "";
         }
+    }
+
+    private static boolean isSettlementMap(String title) {
+        if (title == null || title.isEmpty()) {
+            return false;
+        }
+        String words = " " + title.toLowerCase(java.util.Locale.ROOT) + " ";
+        return words.contains(" city ") || words.contains(" town ") || words.contains(" village ");
     }
 
     private static String formatMapTitle(String raw) {
