@@ -153,8 +153,10 @@ public final class EncounterTracker {
     private static volatile java.lang.reflect.Method coPageGMethod;
     private static volatile java.lang.reflect.Method coPageHMethod;
     private static volatile java.lang.reflect.Method coPageAMethod;
+    private static volatile java.lang.reflect.Method coPageBMethod;
     private static volatile java.lang.reflect.Method coPageDMethod;
     private static volatile java.lang.reflect.Method coPageSetWMethod;
+    private static volatile java.lang.reflect.Method coPageSetCMethod;
     private static volatile java.lang.reflect.Method coDLenMethod;
     private static volatile java.lang.reflect.Method coAdvanceMethod;
     private static volatile boolean aaBsLookedUp;
@@ -374,12 +376,14 @@ public final class EncounterTracker {
             Class<?> pCls = page.getClass();
             if (coPageClass != pCls) {
                 coPageClass = pCls;
-                coPageEMethod = pCls.getMethod("E");
-                coPageGMethod = pCls.getMethod("G");
-                coPageHMethod = pCls.getMethod("h");
-                coPageAMethod = pCls.getMethod("A");
-                coPageDMethod = pCls.getMethod("D");
-                coPageSetWMethod = pCls.getMethod("a", float.class);
+                coPageEMethod = pCls.getMethod("E"); coPageEMethod.setAccessible(true);
+                coPageGMethod = pCls.getMethod("G"); coPageGMethod.setAccessible(true);
+                coPageHMethod = pCls.getMethod("h"); coPageHMethod.setAccessible(true);
+                coPageAMethod = pCls.getMethod("A"); coPageAMethod.setAccessible(true);
+                coPageBMethod = pCls.getMethod("b"); coPageBMethod.setAccessible(true);
+                coPageDMethod = pCls.getMethod("D"); coPageDMethod.setAccessible(true);
+                coPageSetWMethod = pCls.getMethod("a", float.class); coPageSetWMethod.setAccessible(true);
+                coPageSetCMethod = pCls.getMethod("b", float.class); coPageSetCMethod.setAccessible(true);
             }
             boolean finished = Boolean.TRUE.equals(coPageEMethod.invoke(page));
             if (!finished) {
@@ -387,16 +391,20 @@ public final class EncounterTracker {
                 if (dObj != null) {
                     if (coDLenMethod == null) {
                         coDLenMethod = dObj.getClass().getMethod("c");
+                        coDLenMethod.setAccessible(true);
                     }
                     int len = ((Number)coDLenMethod.invoke(dObj)).intValue();
                     coPageSetWMethod.invoke(page, (float)len);
                     finished = Boolean.TRUE.equals(coPageEMethod.invoke(page));
                 }
             }
+            Object kindObj = coPageBMethod.invoke(page);
+            boolean isPlainText = kindObj instanceof Enum && ((Enum<?>)kindObj).ordinal() == 0;
             boolean hasChoices = Boolean.TRUE.equals(coPageGMethod.invoke(page));
             boolean hasExtra = Boolean.TRUE.equals(coPageHMethod.invoke(page));
             boolean answered = Boolean.TRUE.equals(coPageAMethod.invoke(page));
-            if (finished && !hasChoices && !hasExtra && !answered) {
+            if (finished && isPlainText && !hasChoices && !hasExtra && !answered) {
+                coPageSetCMethod.invoke(page, 1.0f);
                 coAdvanceMethod.invoke(dlg, com.monmmo.d.a.e);
             }
         } catch (Throwable ignored) {
