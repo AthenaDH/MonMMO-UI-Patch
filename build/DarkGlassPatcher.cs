@@ -2,9 +2,10 @@
 // restores the Dark Glass client patch parts, the Dark Glass launcher, and converted mod packages.
 //
 // Payload files (jars, launcher exe) are taken from, in order: resources embedded in this exe,
-// the folder of this exe, or a "payload" folder next to it. Mod art is never embedded: mod packages
-// (a *-manifest.json plus its *.zip files, made by build/mods converters) are found in a "mods" folder
-// next to the exe, the user's MODS\converted folder, or any folder chosen on the Mods page.
+// the folder of this exe, or a "payload" folder next to it. Mod packages (a *-manifest.json plus its
+// *.zip files, made by build/mods converters) can be built into the exe as resources "mods/<name>/...",
+// or found in a "mods" folder next to it, the user's MODS\converted folder, or a folder picked in the
+// wizard. The public repo never holds mod art: build_patcher.py --mods embeds it at build time only.
 //
 // Build: build/build_patcher.py (csc on Windows, mcs elsewhere).
 // CLI:   --install / --restore [--dir <game folder>]        client parts, no UI
@@ -867,6 +868,16 @@ namespace MonMMOPatcher
         public string IndexSha;
         public List<string> Files = new List<string>();
         public string[] Zips;
+        /// <summary>Resource prefix ("mods/hd-items/") when the package is built into the exe.</summary>
+        public string Embedded;
+
+        public bool BuiltIn { get { return Embedded != null; } }
+
+        public ZipArchive OpenZip(string zip)
+        {
+            if (BuiltIn) return new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream(zip), ZipArchiveMode.Read);
+            return ZipFile.OpenRead(zip);
+        }
 
         public bool IsHdItems { get { return BackupDir.IndexOf("hd-items", StringComparison.OrdinalIgnoreCase) >= 0; } }
 
@@ -887,21 +898,41 @@ namespace MonMMOPatcher
                 string what = IsHdItems ? Files.Count + " high resolution item icons"
                     : BackupDir.IndexOf("shiny", StringComparison.OrdinalIgnoreCase) >= 0 ? Files.Count + " shiny sprites with aura, battle and overworld"
                     : Files.Count + " files";
-                return what + ". From " + ModName + ", in " + Path.GetFileName(Dir.TrimEnd(Path.DirectorySeparatorChar)) + ".";
+                return what + ". From " + ModName + (BuiltIn ? ", built into the patcher." : ", in " + Path.GetFileName(Dir.TrimEnd(Path.DirectorySeparatorChar)) + ".");
             }
+        }
+
+        public static ModPackage LoadEmbedded(string resource)
+        {
+            Assembly asm = Assembly.GetExecutingAssembly();
+            string json;
+            using (StreamReader r = new StreamReader(asm.GetManifestResourceStream(resource), Encoding.UTF8)) json = r.ReadToEnd();
+            string prefix = resource.Substring(0, resource.LastIndexOf('/') + 1);
+            ModPackage p = Parse(json, resource);
+            p.Embedded = prefix;
+            p.Dir = "built in";
+            p.Zips = asm.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal) && n.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                        .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray();
+            return p;
         }
 
         public static ModPackage Load(string manifestPath)
         {
-            Dictionary<string, object> m = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }
-                .Deserialize<Dictionary<string, object>>(File.ReadAllText(manifestPath, Encoding.UTF8));
-            ModPackage p = new ModPackage();
+            ModPackage p = Parse(File.ReadAllText(manifestPath, Encoding.UTF8), manifestPath);
             p.Dir = Path.GetDirectoryName(manifestPath);
+            p.Zips = Directory.GetFiles(p.Dir, "*.zip").OrderBy(z => z, StringComparer.OrdinalIgnoreCase).ToArray();
+            return p;
+        }
+
+        private static ModPackage Parse(string json, string manifestPath)
+        {
+            Dictionary<string, object> m = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }
+                .Deserialize<Dictionary<string, object>>(json);
+            ModPackage p = new ModPackage();
             p.ModName = m.ContainsKey("mod") ? Convert.ToString(m["mod"]) : Path.GetFileName(manifestPath);
             p.BackupDir = Convert.ToString(m["backupDir"]);
             p.IndexSha = m.ContainsKey("indexBaseSha256") ? Convert.ToString(m["indexBaseSha256"]) : null;
             foreach (object f in (IEnumerable)m["files"]) p.Files.Add(Convert.ToString(f));
-            p.Zips = Directory.GetFiles(p.Dir, "*.zip").OrderBy(z => z, StringComparer.OrdinalIgnoreCase).ToArray();
             if (string.IsNullOrEmpty(p.BackupDir) || p.BackupDir.Contains("..") || Path.IsPathRooted(p.BackupDir))
                 throw new InvalidDataException("Bad backupDir in " + manifestPath);
             return p;
@@ -910,12 +941,22 @@ namespace MonMMOPatcher
 
     internal static class Mods
     {
+        public const string BuiltInRoot = "<built in>";
+
+        /// <summary>Where mods come from, first match per mod wins: a folder picked in the wizard, then the
+        /// mods built into the exe, then a mods folder beside it, then the user's MODS\converted.</summary>
         public static IEnumerable<string> DefaultRoots()
         {
-            yield return Path.Combine(Payload.ExeDir, "mods");
-            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MonMMO 0.2.222 UI Source", "MODS", "converted");
             string chosen = Settings.Get("modsDir");
             if (!string.IsNullOrEmpty(chosen)) yield return chosen;
+            yield return BuiltInRoot;
+            yield return Path.Combine(Payload.ExeDir, "mods");
+            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MonMMO 0.2.222 UI Source", "MODS", "converted");
+        }
+
+        public static bool HasBuiltIn()
+        {
+            return Assembly.GetExecutingAssembly().GetManifestResourceNames().Any(n => n.StartsWith("mods/", StringComparison.Ordinal));
         }
 
         /// <summary>Finds mod packages (folders with a *-manifest.json) up to two levels under each root.</summary>
@@ -925,6 +966,20 @@ namespace MonMMOPatcher
             HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (string root in roots)
             {
+                if (root == BuiltInRoot)
+                {
+                    foreach (string res in Assembly.GetExecutingAssembly().GetManifestResourceNames()
+                                 .Where(n => n.StartsWith("mods/", StringComparison.Ordinal) && n.EndsWith("-manifest.json", StringComparison.Ordinal)))
+                    {
+                        try
+                        {
+                            ModPackage p = ModPackage.LoadEmbedded(res);
+                            if (p.Zips.Length > 0 && !byBackup.ContainsKey(p.BackupDir)) byBackup[p.BackupDir] = p;
+                        }
+                        catch (Exception ex) { if (warn != null) warn("Skipped built-in " + res + ": " + ex.Message); }
+                    }
+                    continue;
+                }
                 if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
                 List<string> dirs = new List<string> { root };
                 try
@@ -1058,7 +1113,7 @@ namespace MonMMOPatcher
                 Dictionary<string, ZipArchiveEntry> entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
                 foreach (string z in p.Zips)
                 {
-                    ZipArchive za = ZipFile.OpenRead(z);
+                    ZipArchive za = p.OpenZip(z);
                     zips.Add(za);
                     foreach (ZipArchiveEntry e in za.Entries)
                     {
@@ -1462,7 +1517,7 @@ namespace MonMMOPatcher
                     break;
                 case Page.Mods:
                     lblTitle.Text = "Install Mods";
-                    lblSub.Text = "Mods come from your own converted folders. Replaced game files are backed up first.";
+                    lblSub.Text = "Pick the mods to add. Replaced game files are backed up first and can be undone.";
                     btnBack.Text = "Go Back";
                     btnNext.Visible = true;
                     if (!rModInstall.Checked && !rModUninstall.Checked) rModInstall.Checked = true;
@@ -1590,7 +1645,8 @@ namespace MonMMOPatcher
                 foreach (OptionRow r in modRows) r.Visible = page == Page.Mods;
             }
             lblModsEmpty.Visible = page == Page.Mods && modRows.Count == 0;
-            lblModsDir.Text = "Looking in: " + string.Join("  |  ", Mods.DefaultRoots().Where(Directory.Exists).DefaultIfEmpty("(no mods folder yet)").ToArray());
+            lblModsDir.Text = "Looking in: " + string.Join("  |  ", Mods.DefaultRoots().Where(r => r == Mods.BuiltInRoot ? Mods.HasBuiltIn() : Directory.Exists(r))
+                .Select(r => r == Mods.BuiltInRoot ? "built into the patcher" : r).DefaultIfEmpty("(no mods folder yet)").ToArray());
 
             bool install = rModInstall.Checked;
             string gameRoot = app == null ? null : Client.GameRoot(app);
@@ -1873,16 +1929,17 @@ namespace MonMMOPatcher
                 {
                     List<ModPackage> found = Mods.Scan(new[] { modDir }, Console.Error.WriteLine);
                     if (found.Count == 0) { Console.Error.WriteLine("No mod package (*-manifest.json + .zip) in " + modDir); return 1; }
-                    try
+                    int errors = 0;
+                    foreach (ModPackage p in found)
                     {
-                        foreach (ModPackage p in found)
+                        try
                         {
                             if (mode == "--mod-install") Mods.Install(Client.GameRoot(appDir), p, Console.WriteLine, pct => { });
                             else Mods.Uninstall(Client.GameRoot(appDir), p, Console.WriteLine);
                         }
+                        catch (Exception ex) { Console.Error.WriteLine("ERROR: " + ex.Message); errors++; }
                     }
-                    catch (Exception ex) { Console.Error.WriteLine("ERROR: " + ex.Message); return 1; }
-                    return 0;
+                    return errors == 0 ? 0 : 1;
                 }
                 foreach (ClientPart part in Client.Parts)
                 {
