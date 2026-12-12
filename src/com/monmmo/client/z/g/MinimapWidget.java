@@ -1150,19 +1150,22 @@ public final class MinimapWidget {
                     Field fMap = aaCls.getDeclaredField("G");
                     Field fEntities = aaCls.getDeclaredField("ai");
                     Field fTrainers = aaCls.getDeclaredField("at");
-                    Field fBeaten = aaCls.getDeclaredField("hi");
                     fId.setAccessible(true);
                     fBank.setAccessible(true);
                     fMap.setAccessible(true);
                     fEntities.setAccessible(true);
                     fTrainers.setAccessible(true);
-                    fBeaten.setAccessible(true);
                     aaLocalIdField = fId;
                     aaBankField = fBank;
                     aaMapField = fMap;
                     aaEntitiesField = fEntities;
                     aaTrainersField = fTrainers;
-                    aaBeatenField = fBeaten;
+                    try {
+                        Field fBeaten = aaCls.getDeclaredField("hi");
+                        fBeaten.setAccessible(true);
+                        aaBeatenField = fBeaten;
+                    } catch (Throwable ignored) {
+                    }
                 } catch (Throwable ignored) {
                 }
             }
@@ -1249,9 +1252,6 @@ public final class MinimapWidget {
                     continue;
                 }
                 if (!((Boolean)entMatchMapMethod.invoke(ent, bank, map)).booleanValue()) {
-                    continue;
-                }
-                if (entLookMethod.invoke(ent) == null) {
                     continue;
                 }
                 int px = ((Integer)entPosXMethod.invoke(ent)).intValue();
