@@ -126,6 +126,7 @@ public final class MinimapWidget {
     private static volatile java.lang.reflect.Method entSpriteSheetMethod;
     private static volatile java.lang.reflect.Method entSpriteIdMethod;
     private static volatile java.lang.reflect.Method entAppearanceMethod;
+    private static volatile java.lang.reflect.Method entCharIdMethod;
     private static volatile Class<?> trainerMethodsClass;
     private static volatile java.lang.reflect.Method trainerRangeMethod;
 
@@ -1265,7 +1266,8 @@ public final class MinimapWidget {
                     continue;
                 }
                 String appStr = entAppearanceMethod != null ? (String)entAppearanceMethod.invoke(ent) : null;
-                if (appStr != null && !appStr.isEmpty()) {
+                long charId = entCharIdMethod != null ? ((Long)entCharIdMethod.invoke(ent)).longValue() : 0L;
+                if ((appStr != null && !appStr.isEmpty()) || charId > 0L) {
                     playersOut.add(new LiveMarker(px, py, 0, 0));
                     continue;
                 }
@@ -1298,6 +1300,7 @@ public final class MinimapWidget {
             entLookMethod = cls.getMethod("f");
             entSpriteSheetMethod = cls.getMethod("g");
             entSpriteIdMethod = cls.getMethod("h");
+            entCharIdMethod = cls.getMethod("n");
             entAppearanceMethod = cls.getMethod("v");
             entHiddenMethod = cls.getMethod("x");
             entityMethodsClass = cls;
