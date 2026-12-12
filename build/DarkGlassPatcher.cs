@@ -588,23 +588,30 @@ namespace MonMMOPatcher
         {
             new ClientPart
             {
-                Id = "hud", Title = "Dark Glass HUD",
-                Description = "Battle UI, Poke Mart, Link Party bar, Encounter Tracker and the glass skin.",
+                Id = "client", Title = "Dark Glass client patch",
+                Description = "Battle UI, party screen, Poke Mart, Pokedex scrollbar, HD minimap and title art, all in one jar.",
                 Jars = new[] { "MonMMO-DarkGlass-Patch.jar" }
             },
-            new ClientPart
-            {
-                Id = "titleart", Title = "Title screen backgrounds",
-                Description = "Your custom title and login art, shown every boot.",
-                Jars = new[] { "MonMMO-DarkGlass-TitleArt.jar" }
-            },
-            new ClientPart
-            {
-                Id = "minimap", Title = "HD Minimap",
-                Description = "High resolution minimap with NPC, trainer and item markers.",
-                Jars = new[] { "MonMMO-DarkGlass-Minimap1.jar", "MonMMO-DarkGlass-Minimap2.jar" }
-            },
         };
+
+        /// <summary>Jars older patchers installed separately; now inside MonMMO-DarkGlass-Patch.jar, so they are removed.</summary>
+        public static readonly string[] LegacyJars = { "MonMMO-DarkGlass-TitleArt.jar", "MonMMO-DarkGlass-Minimap1.jar", "MonMMO-DarkGlass-Minimap2.jar" };
+
+        public static bool HasLegacy(string appDir)
+        {
+            return LegacyJars.Any(j => File.Exists(Path.Combine(appDir, j)));
+        }
+
+        public static void RemoveLegacy(string appDir, Action<string> log)
+        {
+            foreach (string jar in LegacyJars)
+            {
+                string p = Path.Combine(appDir, jar);
+                if (!File.Exists(p)) continue;
+                File.Delete(p);
+                log("Removed old " + jar + " (now part of MonMMO-DarkGlass-Patch.jar).");
+            }
+        }
 
         /// <summary>Every jar in classpath order (Dark Glass jars must come before the client's own).</summary>
         public static IEnumerable<string> AllJars { get { return Parts.SelectMany(p => p.Jars); } }
@@ -684,6 +691,7 @@ namespace MonMMOPatcher
             int on = part.Jars.Count(j => cfg.Contains(j) && File.Exists(Path.Combine(appDir, j)));
             if (on == 0) return PartState.NotInstalled;
             if (on < part.Jars.Length) return PartState.Partial;
+            if (HasLegacy(appDir)) return PartState.UpdateReady;
             if (part.Jars.All(Payload.Has))
             {
                 try
@@ -706,6 +714,7 @@ namespace MonMMOPatcher
 
         public static void Install(string appDir, ClientPart part, Action<string> log)
         {
+            RemoveLegacy(appDir, log);
             foreach (string jar in part.Jars)
             {
                 long n = Payload.CopyTo(jar, Path.Combine(appDir, jar));
@@ -715,6 +724,7 @@ namespace MonMMOPatcher
 
         public static void Remove(string appDir, ClientPart part, Action<string> log)
         {
+            RemoveLegacy(appDir, log);
             foreach (string jar in part.Jars)
             {
                 string p = Path.Combine(appDir, jar);
@@ -1545,7 +1555,7 @@ namespace MonMMOPatcher
             else
             {
                 int on = Client.Parts.Count(pt => Client.IsInstalled(app, pt));
-                lblGame.Text = "Game: " + Client.GameRoot(app) + "   (" + (on == 0 ? "not patched" : on + " of " + Client.Parts.Length + " patch parts active") + ")";
+                lblGame.Text = "Game: " + Client.GameRoot(app) + "   (" + (on == 0 ? "not patched" : Client.HasLegacy(app) ? "Dark Glass active, update ready" : "Dark Glass active") + ")";
                 lblGame.ForeColor = on == 0 ? Theme.Muted : Theme.Ok;
             }
             lblLauncher.Text = Launcher.Found
@@ -1595,7 +1605,7 @@ namespace MonMMOPatcher
                     row.Status = "Not in this patcher";
                     row.StatusColor = Theme.Dim;
                 }
-                row.Enabled = install ? hasPayload : s != PartState.NotInstalled;
+                row.Enabled = install ? hasPayload : (s != PartState.NotInstalled || Client.HasLegacy(app));
                 row.Checked = row.Enabled;
                 row.Invalidate();
             }
@@ -1883,9 +1893,8 @@ namespace MonMMOPatcher
                 bar.Value = 100;
                 btnExtra.Visible = true;
                 btnExtra.Text = "Open Launcher";
-                foreach (string l in new[] { "Installing Dark Glass HUD...", "Copied MonMMO-DarkGlass-Patch.jar (690 KB).", "Installing HD Minimap...",
-                    "Copied MonMMO-DarkGlass-Minimap1.jar (22710 KB).", "Copied MonMMO-DarkGlass-Minimap2.jar (22220 KB).", "Updating MonMMO.cfg...",
-                    "MonMMO.cfg now loads 4 Dark Glass jar(s).", "Installing the Dark Glass Launcher...",
+                foreach (string l in new[] { "Installing Dark Glass client patch...", "Removed old MonMMO-DarkGlass-TitleArt.jar (now part of MonMMO-DarkGlass-Patch.jar).",
+                    "Copied MonMMO-DarkGlass-Patch.jar (51840 KB).", "Updating MonMMO.cfg...", "MonMMO.cfg now loads 1 Dark Glass jar(s).", "Installing the Dark Glass Launcher...",
                     "Installed monmmo-launcher-darkglass.exe (26 MB) beside the original launcher, which is left untouched.", "Finished." })
                     Log(l);
                 return;
