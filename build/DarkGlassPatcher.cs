@@ -1,227 +1,621 @@
+// MonMMO Dark Glass Patcher: a step-by-step wizard (Welcome -> Options -> Progress) that installs or
+// restores the Dark Glass client patch parts, the Dark Glass launcher, and converted mod packages.
+//
+// Payload files (jars, launcher exe) are taken from, in order: resources embedded in this exe,
+// the folder of this exe, or a "payload" folder next to it. Mod packages (a *-manifest.json plus its
+// *.zip files, made by build/mods converters) can be built into the exe as resources "mods/<name>/...",
+// or found in a "mods" folder next to it, the user's MODS\converted folder, or a folder picked in the
+// wizard. The public repo never holds mod art: build_patcher.py --mods embeds it at build time only.
+//
+// Build: build/build_patcher.py (csc on Windows, mcs elsewhere).
+// CLI:   --install / --restore [--dir <game folder>]        client parts, no UI
+//        --mod-install / --mod-uninstall <folder> [--dir ...] converted mod packages in <folder>
+//        --launcher-install / --launcher-remove              Dark Glass launcher
+
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
 using System.IO;
+using System.IO.Compression;
+using System.Linq;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
 namespace MonMMOPatcher
 {
-    public class PatcherForm : Form
+    // ------------------------------------------------------------------ look
+
+    internal static class Theme
     {
-        private const string PatchJarName = "MonMMO-DarkGlass-Patch.jar";
-        private const string ClasspathLine = "app.classpath=$APPDIR\\MonMMO-DarkGlass-Patch.jar";
+        public static readonly Color Ink = Color.FromArgb(10, 12, 20);
+        public static readonly Color Glass = Color.FromArgb(178, 22, 25, 36);
+        public static readonly Color Glass2 = Color.FromArgb(160, 8, 10, 16);
+        public static readonly Color Line = Color.FromArgb(40, 255, 255, 255);
+        public static readonly Color Cyan = Color.FromArgb(143, 233, 242);
+        public static readonly Color Cyan2 = Color.FromArgb(79, 214, 230);
+        public static readonly Color Text = Color.FromArgb(238, 242, 250);
+        public static readonly Color Muted = Color.FromArgb(160, 170, 190);
+        public static readonly Color Dim = Color.FromArgb(105, 113, 132);
+        public static readonly Color Ok = Color.FromArgb(132, 238, 178);
+        public static readonly Color Warn = Color.FromArgb(255, 218, 104);
+        public static readonly Color Bad = Color.FromArgb(255, 130, 145);
 
-        private TextBox txtPath;
-        private Label lblStatus;
-        private TextBox txtLog;
-        private Button btnInstall;
-        private Button btnRestore;
-        private Button btnLaunch;
-        private Button btnBrowse;
+        public static readonly Font Title = new Font("Segoe UI Semibold", 19f);
+        public static readonly Font Subtitle = new Font("Segoe UI", 10.5f);
+        public static readonly Font Section = new Font("Segoe UI Semibold", 8.25f);
+        public static readonly Font RowTitle = new Font("Segoe UI Semibold", 10f);
+        public static readonly Font Body = new Font("Segoe UI", 9.25f);
+        public static readonly Font Small = new Font("Segoe UI", 8.25f);
+        public static readonly Font CardTitle = new Font("Segoe UI Semibold", 13f);
+        public static readonly Font Button = new Font("Segoe UI Semibold", 9.5f);
+        public static readonly Font Mono = new Font("Consolas", 8.75f);
 
-        public PatcherForm(string initialDir)
+        public static GraphicsPath Round(RectangleF r, float rad)
         {
-            Text = "MonMMO - Dark Glass UI/UX Patcher";
-            ClientSize = new Size(580, 390);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
-            MaximizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-            BackColor = Color.FromArgb(21, 25, 46);
-            ForeColor = Color.FromArgb(240, 244, 255);
-            Font = new Font("Segoe UI", 9.5f);
-
-            Label lblTitle = new Label
-            {
-                Text = "MONMMO DARK GLASS UI / UX PATCHER",
-                Font = new Font("Segoe UI", 12.5f, FontStyle.Bold),
-                ForeColor = Color.FromArgb(189, 154, 255),
-                Location = new Point(20, 16),
-                AutoSize = true
-            };
-            Controls.Add(lblTitle);
-
-            Label lblSub = new Label
-            {
-                Text = "Patches an original MonMMO installation with Dark Glass HUD, HD Minimap, Link Party Bar, and Encounter Tracker.",
-                ForeColor = Color.FromArgb(164, 176, 206),
-                Location = new Point(21, 44),
-                Size = new Size(538, 20)
-            };
-            Controls.Add(lblSub);
-
-            Label lblFolder = new Label
-            {
-                Text = "MonMMO Installation Folder:",
-                Location = new Point(20, 76),
-                AutoSize = true
-            };
-            Controls.Add(lblFolder);
-
-            txtPath = new TextBox
-            {
-                Location = new Point(20, 100),
-                Size = new Size(442, 26),
-                BackColor = Color.FromArgb(14, 17, 34),
-                ForeColor = Color.FromArgb(240, 244, 255),
-                BorderStyle = BorderStyle.FixedSingle,
-                Text = initialDir ?? ""
-            };
-            txtPath.TextChanged += (s, e) => RefreshStatus();
-            Controls.Add(txtPath);
-
-            btnBrowse = CreateButton("Browse...", new Point(470, 99), new Size(90, 28), false);
-            btnBrowse.Click += OnBrowse;
-            Controls.Add(btnBrowse);
-
-            lblStatus = new Label
-            {
-                Text = "Status: Checking...",
-                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold),
-                Location = new Point(20, 136),
-                Size = new Size(540, 22)
-            };
-            Controls.Add(lblStatus);
-
-            btnInstall = CreateButton("Install / Update Dark Glass UI", new Point(20, 170), new Size(216, 36), true);
-            btnInstall.Click += (s, e) => RunAction(true);
-            Controls.Add(btnInstall);
-
-            btnRestore = CreateButton("Restore Original UI", new Point(246, 170), new Size(164, 36), false);
-            btnRestore.Click += (s, e) => RunAction(false);
-            Controls.Add(btnRestore);
-
-            btnLaunch = CreateButton("Launch MonMMO", new Point(420, 170), new Size(140, 36), false);
-            btnLaunch.Click += OnLaunch;
-            Controls.Add(btnLaunch);
-
-            txtLog = new TextBox
-            {
-                Location = new Point(20, 220),
-                Size = new Size(540, 150),
-                Multiline = true,
-                ReadOnly = true,
-                ScrollBars = ScrollBars.Vertical,
-                BackColor = Color.FromArgb(14, 17, 34),
-                ForeColor = Color.FromArgb(196, 206, 232),
-                BorderStyle = BorderStyle.FixedSingle,
-                Font = new Font("Consolas", 8.75f)
-            };
-            Controls.Add(txtLog);
-
-            if (string.IsNullOrEmpty(txtPath.Text))
-            {
-                txtPath.Text = DetectInstallDir() ?? "";
-            }
-            RefreshStatus();
+            GraphicsPath p = new GraphicsPath();
+            float d = rad * 2;
+            if (d > r.Height) d = r.Height;
+            if (d > r.Width) d = r.Width;
+            p.AddArc(r.X, r.Y, d, d, 180, 90);
+            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            p.CloseFigure();
+            return p;
         }
 
-        private Button CreateButton(string text, Point loc, Size size, bool primary)
+        public static void Glow(Graphics g, RectangleF r, float rad, Color c, int strength)
         {
-            Button b = new Button
+            for (int i = 3; i >= 1; i--)
             {
-                Text = text,
-                Location = loc,
-                Size = size,
-                FlatStyle = FlatStyle.Flat,
-                BackColor = primary ? Color.FromArgb(62, 49, 104) : Color.FromArgb(30, 35, 62),
-                ForeColor = Color.FromArgb(242, 245, 255),
-                Cursor = Cursors.Hand
-            };
-            b.FlatAppearance.BorderColor = primary ? Color.FromArgb(189, 154, 255) : Color.FromArgb(95, 104, 140);
-            b.FlatAppearance.BorderSize = 1;
-            return b;
-        }
-
-        private void Log(string msg)
-        {
-            txtLog.AppendText("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + msg + Environment.NewLine);
-        }
-
-        private void OnBrowse(object sender, EventArgs e)
-        {
-            using (FolderBrowserDialog dlg = new FolderBrowserDialog())
-            {
-                dlg.Description = "Select the MonMMO game folder (containing app\\MonMMO.cfg or MonMMO.exe)";
-                if (!string.IsNullOrEmpty(txtPath.Text) && Directory.Exists(txtPath.Text))
+                RectangleF o = RectangleF.Inflate(r, i * 1.5f, i * 1.5f);
+                using (GraphicsPath p = Round(o, rad + i * 1.5f))
+                using (Pen pen = new Pen(Color.FromArgb(strength / (i + 1), c), 1.5f))
                 {
-                    dlg.SelectedPath = txtPath.Text;
-                }
-                if (dlg.ShowDialog(this) == DialogResult.OK)
-                {
-                    txtPath.Text = dlg.SelectedPath;
+                    g.DrawPath(pen, p);
                 }
             }
         }
 
-        private void RefreshStatus()
+        public static Color Fade(Color c, bool enabled)
         {
-            string appDir = ResolveAppDir(txtPath.Text);
-            if (appDir == null)
-            {
-                lblStatus.Text = "Status: MonMMO.cfg not found in selected folder";
-                lblStatus.ForeColor = Color.FromArgb(255, 130, 145);
-                btnInstall.Enabled = false;
-                btnRestore.Enabled = false;
-                btnLaunch.Enabled = false;
-                return;
-            }
-            bool patched = IsPatched(appDir);
-            lblStatus.Text = patched
-                ? "Status: Patched (Dark Glass UI active)"
-                : "Status: Original MonMMO UI (not patched)";
-            lblStatus.ForeColor = patched
-                ? Color.FromArgb(132, 238, 178)
-                : Color.FromArgb(255, 218, 104);
-            btnInstall.Enabled = true;
-            btnRestore.Enabled = patched || File.Exists(Path.Combine(appDir, "MonMMO.cfg.bak"));
-            btnLaunch.Enabled = FindExe(txtPath.Text, appDir) != null;
+            return enabled ? c : Color.FromArgb(Math.Max(40, c.A / 2), c);
         }
 
-        private void RunAction(bool install)
+        public static void Prepare(Graphics g)
         {
-            string appDir = ResolveAppDir(txtPath.Text);
-            if (appDir == null)
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+            g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        }
+    }
+
+    /// <summary>Base for owner-drawn controls that show the form's art and glass through them.</summary>
+    internal class GlassControl : Control
+    {
+        protected bool Hover;
+        protected bool Down;
+
+        public GlassControl()
+        {
+            SetStyle(ControlStyles.SupportsTransparentBackColor | ControlStyles.OptimizedDoubleBuffer |
+                     ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            BackColor = Color.Transparent;
+            ForeColor = Theme.Text;
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { Hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { Hover = false; Down = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnMouseDown(MouseEventArgs e) { Down = true; Invalidate(); base.OnMouseDown(e); }
+        protected override void OnMouseUp(MouseEventArgs e) { Down = false; Invalidate(); base.OnMouseUp(e); }
+        protected override void OnEnabledChanged(EventArgs e) { Invalidate(); base.OnEnabledChanged(e); }
+        protected override void OnTextChanged(EventArgs e) { Invalidate(); base.OnTextChanged(e); }
+    }
+
+    internal sealed class GlassButton : GlassControl
+    {
+        public bool Primary;
+
+        public GlassButton(string text, bool primary)
+        {
+            Text = text;
+            Primary = primary;
+            Cursor = Cursors.Hand;
+            Size = new Size(140, 38);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Theme.Prepare(g);
+            RectangleF r = new RectangleF(4.5f, 4.5f, Width - 9, Height - 9);
+            using (GraphicsPath p = Theme.Round(r, 8))
             {
-                Log("ERROR: Invalid MonMMO folder.");
-                return;
-            }
-            try
-            {
-                if (install)
+                if (Primary)
                 {
-                    InstallPatch(appDir, Log);
+                    Color a = Enabled ? (Down ? Theme.Cyan2 : Color.FromArgb(Hover ? 255 : 235, Theme.Cyan)) : Color.FromArgb(60, Theme.Cyan);
+                    Color b = Enabled ? Theme.Cyan2 : Color.FromArgb(50, Theme.Cyan2);
+                    using (LinearGradientBrush br = new LinearGradientBrush(r, a, b, LinearGradientMode.Vertical))
+                    {
+                        g.FillPath(br, p);
+                    }
+                    if (Enabled && Hover) Theme.Glow(g, r, 8, Theme.Cyan, 200);
                 }
                 else
                 {
-                    RestoreOriginal(appDir, Log);
+                    using (SolidBrush br = new SolidBrush(Down ? Color.FromArgb(200, 30, 36, 52) : Theme.Glass2)) g.FillPath(br, p);
+                    using (Pen pen = new Pen(Enabled && Hover ? Color.FromArgb(200, Theme.Cyan) : Theme.Line, 1f)) g.DrawPath(pen, p);
                 }
             }
-            catch (Exception ex)
+            Color fg = Primary ? (Enabled ? Theme.Ink : Color.FromArgb(120, Theme.Ink)) : Theme.Fade(Theme.Text, Enabled);
+            TextRenderer.DrawText(g, Text, Theme.Button, Rectangle.Round(r), fg,
+                TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+        }
+    }
+
+    internal enum Glyph { Patch, Mods }
+
+    /// <summary>A big clickable choice on the welcome page.</summary>
+    internal sealed class ChoiceCard : GlassControl
+    {
+        public string Title;
+        public string Description;
+        public string Footer;
+        public Glyph Icon;
+
+        public ChoiceCard() { Cursor = Cursors.Hand; }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Theme.Prepare(g);
+            RectangleF r = new RectangleF(6.5f, 6.5f, Width - 13, Height - 13);
+            using (GraphicsPath p = Theme.Round(r, 14))
             {
-                Log("ERROR: " + ex.Message);
-                MessageBox.Show(this, ex.Message, "Patcher Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                using (SolidBrush br = new SolidBrush(Hover ? Color.FromArgb(200, 26, 32, 46) : Theme.Glass)) g.FillPath(br, p);
+                using (Pen pen = new Pen(Hover ? Color.FromArgb(220, Theme.Cyan) : Theme.Line, Hover ? 1.5f : 1f)) g.DrawPath(pen, p);
+                if (Hover) Theme.Glow(g, r, 14, Theme.Cyan, 160);
             }
-            RefreshStatus();
+
+            // icon tile
+            RectangleF tile = new RectangleF(r.X + 22, r.Y + 24, 54, 54);
+            using (GraphicsPath tp = Theme.Round(tile, 12))
+            using (LinearGradientBrush tb = new LinearGradientBrush(tile, Color.FromArgb(70, Theme.Cyan), Color.FromArgb(25, Theme.Cyan2), 45f))
+            using (Pen tpen = new Pen(Color.FromArgb(120, Theme.Cyan)))
+            {
+                g.FillPath(tb, tp);
+                g.DrawPath(tpen, tp);
+            }
+            DrawGlyph(g, tile);
+
+            float x = tile.Right + 18;
+            TextRenderer.DrawText(g, Title, Theme.CardTitle, new Rectangle((int)x, (int)r.Y + 24, (int)(r.Right - x - 40), 28), Theme.Text,
+                TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            TextRenderer.DrawText(g, Description, Theme.Body, new Rectangle((int)x, (int)r.Y + 54, (int)(r.Right - x - 40), (int)r.Height - 84), Theme.Muted,
+                TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            if (!string.IsNullOrEmpty(Footer))
+            {
+                TextRenderer.DrawText(g, Footer, Theme.Small, new Rectangle((int)x, (int)r.Bottom - 30, (int)(r.Right - x - 40), 20), Theme.Cyan,
+                    TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            }
+
+            // chevron
+            float cx = r.Right - 26, cy = r.Y + r.Height / 2;
+            using (Pen cp = new Pen(Hover ? Theme.Cyan : Theme.Dim, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round })
+            {
+                g.DrawLines(cp, new[] { new PointF(cx - 4, cy - 8), new PointF(cx + 4, cy), new PointF(cx - 4, cy + 8) });
+            }
         }
 
-        private void OnLaunch(object sender, EventArgs e)
+        private void DrawGlyph(Graphics g, RectangleF t)
         {
-            string appDir = ResolveAppDir(txtPath.Text);
-            string exe = FindExe(txtPath.Text, appDir);
-            if (exe != null && File.Exists(exe))
+            float cx = t.X + t.Width / 2, cy = t.Y + t.Height / 2;
+            using (Pen pen = new Pen(Theme.Cyan, 2f) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
             {
-                Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe) });
+                if (Icon == Glyph.Patch)
+                {
+                    // stacked glass layers
+                    for (int i = 2; i >= 0; i--)
+                    {
+                        float y = cy - 8 + i * 7;
+                        PointF[] d = { new PointF(cx, y - 7), new PointF(cx + 14, y), new PointF(cx, y + 7), new PointF(cx - 14, y) };
+                        using (SolidBrush b = new SolidBrush(Color.FromArgb(i == 0 ? 140 : 40, Theme.Cyan))) g.FillPolygon(b, d);
+                        g.DrawPolygon(pen, d);
+                    }
+                }
+                else
+                {
+                    // sparkle
+                    PointF[] s = new PointF[8];
+                    for (int i = 0; i < 8; i++)
+                    {
+                        double a = Math.PI / 4 * i - Math.PI / 2;
+                        float rr = i % 2 == 0 ? 15f : 4.5f;
+                        s[i] = new PointF(cx - 3 + (float)Math.Cos(a) * rr, cy + 2 + (float)Math.Sin(a) * rr);
+                    }
+                    using (SolidBrush b = new SolidBrush(Color.FromArgb(150, Theme.Cyan))) g.FillPolygon(b, s);
+                    g.DrawPolygon(pen, s);
+                    g.DrawLine(pen, cx + 11, cy - 15, cx + 11, cy - 7);
+                    g.DrawLine(pen, cx + 7, cy - 11, cx + 15, cy - 11);
+                }
             }
         }
+    }
+
+    /// <summary>A checkbox or radio row: title, description and a status pill.</summary>
+    internal sealed class OptionRow : GlassControl
+    {
+        public bool Radio;
+        public string Group;
+        public string Title;
+        public string Description;
+        public string Status;
+        public Color StatusColor = Theme.Dim;
+        public bool Compact;
+        public object Tag2;
+        private bool isChecked;
+
+        public event EventHandler CheckedChanged;
+
+        public OptionRow() { Cursor = Cursors.Hand; }
+
+        public bool Checked
+        {
+            get { return isChecked; }
+            set
+            {
+                if (isChecked == value) return;
+                isChecked = value;
+                if (value && Radio && Parent != null)
+                {
+                    foreach (Control c in Parent.Controls)
+                    {
+                        OptionRow o = c as OptionRow;
+                        if (o != null && o != this && o.Radio && o.Group == Group) o.Checked = false;
+                    }
+                }
+                Invalidate();
+                if (CheckedChanged != null) CheckedChanged(this, EventArgs.Empty);
+            }
+        }
+
+        protected override void OnClick(EventArgs e)
+        {
+            if (!Enabled) return;
+            if (Radio) Checked = true; else Checked = !Checked;
+            base.OnClick(e);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Theme.Prepare(g);
+            RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            if (Compact)
+            {
+                using (GraphicsPath p = Theme.Round(r, 8))
+                {
+                    using (SolidBrush br = new SolidBrush(Checked ? Color.FromArgb(50, Theme.Cyan) : Theme.Glass2)) g.FillPath(br, p);
+                    using (Pen pen = new Pen(Checked ? Color.FromArgb(200, Theme.Cyan) : (Hover && Enabled ? Color.FromArgb(120, Theme.Cyan) : Theme.Line))) g.DrawPath(pen, p);
+                }
+            }
+            else if (Hover && Enabled)
+            {
+                using (GraphicsPath p = Theme.Round(r, 8))
+                using (SolidBrush br = new SolidBrush(Color.FromArgb(18, 255, 255, 255)))
+                {
+                    g.FillPath(br, p);
+                }
+            }
+
+            float box = 18;
+            RectangleF b = new RectangleF(Compact ? 12 : 12, (Height - box) / 2f, box, box);
+            if (!Compact && !string.IsNullOrEmpty(Description)) b.Y = 12;
+            Color accent = Theme.Fade(Theme.Cyan, Enabled);
+            if (Radio)
+            {
+                using (Pen pen = new Pen(Checked ? accent : Theme.Fade(Theme.Muted, Enabled), 1.6f)) g.DrawEllipse(pen, b);
+                if (Checked)
+                {
+                    using (SolidBrush br = new SolidBrush(accent)) g.FillEllipse(br, RectangleF.Inflate(b, -4.5f, -4.5f));
+                }
+            }
+            else
+            {
+                using (GraphicsPath p = Theme.Round(b, 4))
+                {
+                    if (Checked)
+                    {
+                        using (SolidBrush br = new SolidBrush(accent)) g.FillPath(br, p);
+                        using (Pen ck = new Pen(Theme.Ink, 2.2f) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
+                        {
+                            g.DrawLines(ck, new[] { new PointF(b.X + 4.5f, b.Y + 9.5f), new PointF(b.X + 7.8f, b.Y + 12.8f), new PointF(b.X + 13.8f, b.Y + 5.6f) });
+                        }
+                    }
+                    else
+                    {
+                        using (Pen pen = new Pen(Theme.Fade(Theme.Muted, Enabled), 1.6f)) g.DrawPath(pen, p);
+                    }
+                }
+            }
+
+            int tx = (int)(b.Right + 12);
+            int pillW = 0;
+            if (!string.IsNullOrEmpty(Status))
+            {
+                Size ts = TextRenderer.MeasureText(Status, Theme.Small);
+                pillW = ts.Width + 14;
+                RectangleF pill = new RectangleF(Width - pillW - 12, Compact || string.IsNullOrEmpty(Description) ? (Height - 22) / 2f : 10, pillW, 22);
+                using (GraphicsPath pp = Theme.Round(pill, 11))
+                using (SolidBrush pb = new SolidBrush(Color.FromArgb(34, StatusColor)))
+                using (Pen ppen = new Pen(Color.FromArgb(110, StatusColor)))
+                {
+                    g.FillPath(pb, pp);
+                    g.DrawPath(ppen, pp);
+                }
+                TextRenderer.DrawText(g, Status, Theme.Small, Rectangle.Round(pill), StatusColor,
+                    TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+                pillW += 20;
+            }
+
+            int tw = Width - tx - pillW - 8;
+            if (Compact || string.IsNullOrEmpty(Description))
+            {
+                TextRenderer.DrawText(g, Title, Compact ? Theme.Button : Theme.RowTitle, new Rectangle(tx, 0, tw, Height), Theme.Fade(Theme.Text, Enabled),
+                    TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            }
+            else
+            {
+                TextRenderer.DrawText(g, Title, Theme.RowTitle, new Rectangle(tx, 9, tw, 22), Theme.Fade(Theme.Text, Enabled),
+                    TextFormatFlags.Left | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+                TextRenderer.DrawText(g, Description, Theme.Small, new Rectangle(tx, 30, Width - tx - 12, Height - 32), Theme.Fade(Theme.Muted, Enabled),
+                    TextFormatFlags.Left | TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis);
+            }
+        }
+    }
+
+    internal sealed class GlassProgress : GlassControl
+    {
+        private int value;
+        public bool Failed;
+        public int Value { get { return value; } set { this.value = Math.Max(0, Math.Min(100, value)); Invalidate(); } }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Theme.Prepare(g);
+            RectangleF r = new RectangleF(0.5f, 0.5f, Width - 1, Height - 1);
+            using (GraphicsPath p = Theme.Round(r, r.Height / 2))
+            using (SolidBrush br = new SolidBrush(Theme.Glass2))
+            using (Pen pen = new Pen(Theme.Line))
+            {
+                g.FillPath(br, p);
+                g.DrawPath(pen, p);
+            }
+            if (value > 0)
+            {
+                RectangleF f = new RectangleF(r.X + 2, r.Y + 2, Math.Max(r.Height - 4, (r.Width - 4) * value / 100f), r.Height - 4);
+                Color a = Failed ? Theme.Bad : Theme.Cyan, b = Failed ? Color.FromArgb(200, 90, 110) : Theme.Cyan2;
+                using (GraphicsPath p = Theme.Round(f, f.Height / 2))
+                using (LinearGradientBrush br = new LinearGradientBrush(f, b, a, LinearGradientMode.Horizontal))
+                {
+                    g.FillPath(br, p);
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ payload + settings
+
+    internal static class Payload
+    {
+        public static readonly string ExeDir = AppDomain.CurrentDomain.BaseDirectory;
+
+        private static bool HasResource(string name)
+        {
+            return Assembly.GetExecutingAssembly().GetManifestResourceInfo(name) != null;
+        }
+
+        public static string FindFile(string name)
+        {
+            foreach (string dir in new[] { ExeDir, Path.Combine(ExeDir, "payload") })
+            {
+                string p = Path.Combine(dir, name);
+                if (File.Exists(p)) return p;
+            }
+            return null;
+        }
+
+        private static string[] FindParts(string name)
+        {
+            string stem = Path.GetFileNameWithoutExtension(name);
+            foreach (string dir in new[] { ExeDir, Path.Combine(ExeDir, "payload"), Path.Combine(ExeDir, "payload", "parts") })
+            {
+                string p0 = Path.Combine(dir, stem + ".part0");
+                if (!File.Exists(p0)) continue;
+                List<string> parts = new List<string>();
+                for (int i = 0; File.Exists(Path.Combine(dir, stem + ".part" + i)); i++) parts.Add(Path.Combine(dir, stem + ".part" + i));
+                return parts.ToArray();
+            }
+            return null;
+        }
+
+        public static bool Has(string name)
+        {
+            return HasResource(name) || FindFile(name) != null || FindParts(name) != null;
+        }
+
+        private static Stream Open(string name)
+        {
+            if (HasResource(name)) return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
+            string f = FindFile(name);
+            if (f != null) return File.OpenRead(f);
+            string[] parts = FindParts(name);
+            if (parts != null) return new ConcatStream(parts);
+            throw new FileNotFoundException("The patcher is missing " + name + ". Put it next to the patcher or in its payload folder.");
+        }
+
+        /// <summary>Writes the payload to dest through a temp file, so a failure leaves dest as it was.</summary>
+        public static long CopyTo(string name, string dest)
+        {
+            string tmp = dest + ".dgtmp";
+            using (Stream s = Open(name))
+            using (FileStream fs = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                s.CopyTo(fs);
+            }
+            if (File.Exists(dest)) File.Delete(dest);
+            File.Move(tmp, dest);
+            return new FileInfo(dest).Length;
+        }
+
+        public static string Hash(string name)
+        {
+            using (Stream s = Open(name)) return HashStream(s);
+        }
+
+        public static string HashFile(string path)
+        {
+            using (Stream s = File.OpenRead(path)) return HashStream(s);
+        }
+
+        private static string HashStream(Stream s)
+        {
+            using (MD5 md5 = MD5.Create()) return BitConverter.ToString(md5.ComputeHash(s));
+        }
+
+        private sealed class ConcatStream : Stream
+        {
+            private readonly Queue<string> files;
+            private Stream cur;
+            public ConcatStream(string[] parts) { files = new Queue<string>(parts); }
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                while (true)
+                {
+                    if (cur == null)
+                    {
+                        if (files.Count == 0) return 0;
+                        cur = File.OpenRead(files.Dequeue());
+                    }
+                    int n = cur.Read(buffer, offset, count);
+                    if (n > 0) return n;
+                    cur.Dispose();
+                    cur = null;
+                }
+            }
+            protected override void Dispose(bool disposing) { if (cur != null) cur.Dispose(); base.Dispose(disposing); }
+            public override bool CanRead { get { return true; } }
+            public override bool CanSeek { get { return false; } }
+            public override bool CanWrite { get { return false; } }
+            public override long Length { get { throw new NotSupportedException(); } }
+            public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
+            public override void Flush() { }
+            public override long Seek(long o, SeekOrigin so) { throw new NotSupportedException(); }
+            public override void SetLength(long v) { throw new NotSupportedException(); }
+            public override void Write(byte[] b, int o, int c) { throw new NotSupportedException(); }
+        }
+    }
+
+    internal static class Settings
+    {
+        private static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MonMMO DarkGlass Patcher");
+        private static readonly string FilePath = Path.Combine(Dir, "settings.ini");
+        private static Dictionary<string, string> values;
+
+        public static string Get(string key)
+        {
+            Load();
+            string v;
+            return values.TryGetValue(key, out v) ? v : null;
+        }
+
+        public static void Set(string key, string value)
+        {
+            Load();
+            values[key] = value ?? "";
+            try
+            {
+                Directory.CreateDirectory(Dir);
+                File.WriteAllLines(FilePath, values.Select(kv => kv.Key + "=" + kv.Value).ToArray(), new UTF8Encoding(false));
+            }
+            catch (Exception) { }
+        }
+
+        private static void Load()
+        {
+            if (values != null) return;
+            values = new Dictionary<string, string>();
+            try
+            {
+                if (!File.Exists(FilePath)) return;
+                foreach (string line in File.ReadAllLines(FilePath))
+                {
+                    int i = line.IndexOf('=');
+                    if (i > 0) values[line.Substring(0, i)] = line.Substring(i + 1);
+                }
+            }
+            catch (Exception) { }
+        }
+    }
+
+    // ------------------------------------------------------------------ game client parts
+
+    internal enum PartState { NotInstalled, Installed, UpdateReady, Partial }
+
+    internal sealed class ClientPart
+    {
+        public string Id;
+        public string Title;
+        public string Description;
+        public string[] Jars;
+    }
+
+    internal static class Client
+    {
+        public const string JarPrefix = "MonMMO-DarkGlass-";
+
+        public static readonly ClientPart[] Parts =
+        {
+            new ClientPart
+            {
+                Id = "hud", Title = "Dark Glass HUD",
+                Description = "Battle UI, Poke Mart, Link Party bar, Encounter Tracker and the glass skin.",
+                Jars = new[] { "MonMMO-DarkGlass-Patch.jar" }
+            },
+            new ClientPart
+            {
+                Id = "titleart", Title = "Title screen backgrounds",
+                Description = "Your custom title and login art, shown every boot.",
+                Jars = new[] { "MonMMO-DarkGlass-TitleArt.jar" }
+            },
+            new ClientPart
+            {
+                Id = "minimap", Title = "HD Minimap",
+                Description = "High resolution minimap with NPC, trainer and item markers.",
+                Jars = new[] { "MonMMO-DarkGlass-Minimap1.jar", "MonMMO-DarkGlass-Minimap2.jar" }
+            },
+        };
+
+        /// <summary>Every jar in classpath order (Dark Glass jars must come before the client's own).</summary>
+        public static IEnumerable<string> AllJars { get { return Parts.SelectMany(p => p.Jars); } }
 
         public static string DetectInstallDir()
         {
+            string saved = Settings.Get("gameDir");
+            if (ResolveAppDir(saved) != null) return saved;
             string local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
-            string[] candidates = new[]
+            string[] candidates =
             {
                 Path.Combine(local, "MonMMO", "game", "MonMMO"),
                 Path.Combine(local, "MonMMO", "game"),
@@ -230,10 +624,7 @@ namespace MonMMOPatcher
             };
             foreach (string c in candidates)
             {
-                if (ResolveAppDir(c) != null)
-                {
-                    return c;
-                }
+                if (ResolveAppDir(c) != null) return c;
             }
             return null;
         }
@@ -242,172 +633,1349 @@ namespace MonMMOPatcher
         {
             if (string.IsNullOrWhiteSpace(root)) return null;
             string trimmed = root.Trim();
-            if (File.Exists(Path.Combine(trimmed, "MonMMO.cfg"))) return trimmed;
-            string sub = Path.Combine(trimmed, "app");
-            if (File.Exists(Path.Combine(sub, "MonMMO.cfg"))) return sub;
-            string nested = Path.Combine(trimmed, "MonMMO", "app");
-            if (File.Exists(Path.Combine(nested, "MonMMO.cfg"))) return nested;
-            return null;
-        }
-
-        private static string FindExe(string root, string appDir)
-        {
-            if (!string.IsNullOrWhiteSpace(root))
+            foreach (string c in new[] { trimmed, Path.Combine(trimmed, "app"), Path.Combine(trimmed, "MonMMO", "app") })
             {
-                string direct = Path.Combine(root.Trim(), "MonMMO.exe");
-                if (File.Exists(direct)) return direct;
-            }
-            if (appDir != null)
-            {
-                string parentExe = Path.Combine(Path.GetDirectoryName(appDir) ?? "", "MonMMO.exe");
-                if (File.Exists(parentExe)) return parentExe;
+                if (File.Exists(Path.Combine(c, "MonMMO.cfg"))) return c;
             }
             return null;
         }
 
-        public static bool IsPatched(string appDir)
+        /// <summary>game\MonMMO (holds app\, baked\, MonMMO.exe).</summary>
+        public static string GameRoot(string appDir)
         {
-            string cfgPath = Path.Combine(appDir, "MonMMO.cfg");
-            string jarPath = Path.Combine(appDir, PatchJarName);
-            if (!File.Exists(cfgPath) || !File.Exists(jarPath)) return false;
-            string cfg = File.ReadAllText(cfgPath, Encoding.UTF8);
-            return cfg.IndexOf(PatchJarName, StringComparison.OrdinalIgnoreCase) >= 0;
+            return Path.GetDirectoryName(appDir.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         }
 
-        public static void InstallPatch(string appDir, Action<string> log)
+        public static string FindExe(string appDir)
+        {
+            if (appDir == null) return null;
+            string exe = Path.Combine(GameRoot(appDir), "MonMMO.exe");
+            return File.Exists(exe) ? exe : null;
+        }
+
+        public static bool IsRunning()
+        {
+            try { return Process.GetProcessesByName("MonMMO").Length > 0; }
+            catch (Exception) { return false; }
+        }
+
+        private static List<string> CfgJars(string appDir)
+        {
+            List<string> found = new List<string>();
+            foreach (string line in File.ReadAllLines(Path.Combine(appDir, "MonMMO.cfg"), Encoding.UTF8))
+            {
+                foreach (string jar in AllJars)
+                {
+                    if (line.IndexOf(jar, StringComparison.OrdinalIgnoreCase) >= 0) found.Add(jar);
+                }
+            }
+            return found;
+        }
+
+        public static bool IsInstalled(string appDir, ClientPart part)
+        {
+            List<string> cfg = CfgJars(appDir);
+            return part.Jars.All(j => cfg.Contains(j) && File.Exists(Path.Combine(appDir, j)));
+        }
+
+        public static PartState State(string appDir, ClientPart part)
+        {
+            List<string> cfg = CfgJars(appDir);
+            int on = part.Jars.Count(j => cfg.Contains(j) && File.Exists(Path.Combine(appDir, j)));
+            if (on == 0) return PartState.NotInstalled;
+            if (on < part.Jars.Length) return PartState.Partial;
+            if (part.Jars.All(Payload.Has))
+            {
+                try
+                {
+                    foreach (string j in part.Jars)
+                    {
+                        string installed = Path.Combine(appDir, j);
+                        if (Payload.Hash(j) != Payload.HashFile(installed)) return PartState.UpdateReady;
+                    }
+                }
+                catch (Exception) { }
+            }
+            return PartState.Installed;
+        }
+
+        public static bool HasPayload(ClientPart part)
+        {
+            return part.Jars.All(Payload.Has);
+        }
+
+        public static void Install(string appDir, ClientPart part, Action<string> log)
+        {
+            foreach (string jar in part.Jars)
+            {
+                long n = Payload.CopyTo(jar, Path.Combine(appDir, jar));
+                log("Copied " + jar + " (" + (n / 1024) + " KB).");
+            }
+        }
+
+        public static void Remove(string appDir, ClientPart part, Action<string> log)
+        {
+            foreach (string jar in part.Jars)
+            {
+                string p = Path.Combine(appDir, jar);
+                if (File.Exists(p))
+                {
+                    File.Delete(p);
+                    log("Removed " + jar + ".");
+                }
+            }
+        }
+
+        /// <summary>
+        /// Rewrites MonMMO.cfg so exactly the Dark Glass jars that exist in app\ are on the classpath, in
+        /// the right order, ahead of the client's jars. The untouched original is kept as MonMMO.cfg.bak.
+        /// </summary>
+        public static void SyncClasspath(string appDir, Action<string> log)
         {
             string cfgPath = Path.Combine(appDir, "MonMMO.cfg");
             string bakPath = Path.Combine(appDir, "MonMMO.cfg.bak");
-            string targetJar = Path.Combine(appDir, PatchJarName);
+            string[] lines = File.ReadAllLines(cfgPath, Encoding.UTF8);
+            List<string> clean = lines.Where(l => l.IndexOf(JarPrefix, StringComparison.OrdinalIgnoreCase) < 0).ToList();
 
             if (!File.Exists(bakPath))
             {
-                File.Copy(cfgPath, bakPath, false);
-                log("Backed up original MonMMO.cfg -> MonMMO.cfg.bak");
+                File.WriteAllLines(bakPath, clean.ToArray(), new UTF8Encoding(false));
+                log("Saved the original MonMMO.cfg as MonMMO.cfg.bak.");
             }
 
-            string sidecarJar = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, PatchJarName);
-            if (File.Exists(sidecarJar) && !string.Equals(Path.GetFullPath(sidecarJar), Path.GetFullPath(targetJar), StringComparison.OrdinalIgnoreCase))
+            List<string> wanted = AllJars.Where(j => File.Exists(Path.Combine(appDir, j)))
+                                         .Select(j => "app.classpath=$APPDIR\\" + j).ToList();
+            int at = clean.FindIndex(l => l.StartsWith("app.classpath=", StringComparison.OrdinalIgnoreCase));
+            if (at < 0)
             {
-                File.Copy(sidecarJar, targetJar, true);
-                log("Copied " + PatchJarName + " from folder (" + new FileInfo(targetJar).Length + " bytes).");
+                int app = clean.FindIndex(l => l.Trim().Equals("[Application]", StringComparison.OrdinalIgnoreCase));
+                at = app < 0 ? 0 : app + 1;
             }
-            else
-            {
-                using (Stream res = Assembly.GetExecutingAssembly().GetManifestResourceStream(PatchJarName))
-                {
-                    if (res == null)
-                    {
-                        throw new FileNotFoundException("Embedded " + PatchJarName + " not found and no sidecar JAR next to the patcher.");
-                    }
-                    using (FileStream fs = new FileStream(targetJar, FileMode.Create, FileAccess.Write, FileShare.None))
-                    {
-                        res.CopyTo(fs);
-                    }
-                    log("Extracted embedded " + PatchJarName + " (" + new FileInfo(targetJar).Length + " bytes).");
-                }
-            }
-
-            string[] lines = File.ReadAllLines(cfgPath, Encoding.UTF8);
-            List<string> outLines = new List<string>(lines.Length + 1);
-            bool inserted = false;
-            foreach (string line in lines)
-            {
-                if (line.IndexOf(PatchJarName, StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    continue;
-                }
-                if (!inserted && line.Trim().Equals("[Application]", StringComparison.OrdinalIgnoreCase))
-                {
-                    outLines.Add(line);
-                    outLines.Add(ClasspathLine);
-                    inserted = true;
-                    continue;
-                }
-                if (!inserted && line.StartsWith("app.classpath=", StringComparison.OrdinalIgnoreCase))
-                {
-                    outLines.Add(ClasspathLine);
-                    inserted = true;
-                }
-                outLines.Add(line);
-            }
-            if (!inserted)
-            {
-                outLines.Insert(0, ClasspathLine);
-            }
-            File.WriteAllLines(cfgPath, outLines.ToArray(), new UTF8Encoding(false));
-            log("Updated MonMMO.cfg classpath -> Dark Glass UI enabled.");
+            clean.InsertRange(at, wanted);
+            File.WriteAllLines(cfgPath, clean.ToArray(), new UTF8Encoding(false));
+            log(wanted.Count == 0
+                ? "MonMMO.cfg is back to the original classpath."
+                : "MonMMO.cfg now loads " + wanted.Count + " Dark Glass jar(s).");
         }
+    }
 
-        public static void RestoreOriginal(string appDir, Action<string> log)
+    // ------------------------------------------------------------------ launcher
+
+    internal static class Launcher
+    {
+        public const string PayloadName = "monmmo-launcher-darkglass.exe";
+        public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonMMO Launcher");
+        public static readonly string Original = Path.Combine(Dir, "monmmo-launcher.exe");
+        public static readonly string DarkGlass = Path.Combine(Dir, PayloadName);
+        public static readonly string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MonMMO Dark Glass.lnk");
+
+        public static bool Found { get { return File.Exists(Original) || File.Exists(DarkGlass); } }
+        public static bool Installed { get { return File.Exists(DarkGlass); } }
+
+        public static PartState State()
         {
-            string cfgPath = Path.Combine(appDir, "MonMMO.cfg");
-            string bakPath = Path.Combine(appDir, "MonMMO.cfg.bak");
-            string targetJar = Path.Combine(appDir, PatchJarName);
-
-            if (File.Exists(bakPath))
+            if (!Installed) return PartState.NotInstalled;
+            try
             {
-                File.Copy(bakPath, cfgPath, true);
-                log("Restored MonMMO.cfg from MonMMO.cfg.bak.");
+                if (Payload.Has(PayloadName) && Payload.Hash(PayloadName) != Payload.HashFile(DarkGlass)) return PartState.UpdateReady;
+            }
+            catch (Exception) { }
+            return PartState.Installed;
+        }
+
+        private static void CloseRunning(Action<string> log)
+        {
+            foreach (string name in new[] { "monmmo-launcher", "monmmo-launcher-darkglass" })
+            {
+                foreach (Process p in Process.GetProcessesByName(name))
+                {
+                    try
+                    {
+                        p.Kill();
+                        p.WaitForExit(5000);
+                        log("Closed the running " + name + " (only one launcher may run at a time).");
+                    }
+                    catch (Exception) { }
+                }
+            }
+        }
+
+        public static void Install(bool shortcut, Action<string> log)
+        {
+            Directory.CreateDirectory(Dir);
+            CloseRunning(log);
+            long n = Payload.CopyTo(PayloadName, DarkGlass);
+            log("Installed " + PayloadName + " (" + (n / (1024 * 1024)) + " MB) beside the original launcher, which is left untouched.");
+            if (shortcut)
+            {
+                try
+                {
+                    CreateShortcut(Shortcut, DarkGlass, Dir);
+                    log("Created desktop shortcut \"MonMMO Dark Glass\".");
+                }
+                catch (Exception ex)
+                {
+                    log("Note: the launcher is installed, but the desktop shortcut could not be made (" + ex.Message + ").");
+                }
+            }
+        }
+
+        public static void Remove(Action<string> log)
+        {
+            CloseRunning(log);
+            if (File.Exists(DarkGlass))
+            {
+                File.Delete(DarkGlass);
+                log("Removed " + PayloadName + ". The original launcher is unchanged.");
+            }
+            if (File.Exists(Shortcut))
+            {
+                File.Delete(Shortcut);
+                log("Removed the desktop shortcut.");
+            }
+        }
+
+        private static void CreateShortcut(string lnk, string target, string workDir)
+        {
+            Type t = Type.GetTypeFromProgID("WScript.Shell");
+            if (t == null) throw new InvalidOperationException("Windows Script Host is not available to make the shortcut.");
+            object shell = Activator.CreateInstance(t);
+            object sc = t.InvokeMember("CreateShortcut", BindingFlags.InvokeMethod, null, shell, new object[] { lnk });
+            Type st = sc.GetType();
+            st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { target });
+            st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { workDir });
+            st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { target + ",0" });
+            st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "MonMMO Launcher (Dark Glass)" });
+            st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
+            Marshal.FinalReleaseComObject(sc);
+            Marshal.FinalReleaseComObject(shell);
+        }
+
+        public static void Start()
+        {
+            string exe = Installed ? DarkGlass : Original;
+            if (File.Exists(exe)) Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Dir });
+        }
+    }
+
+    // ------------------------------------------------------------------ mods
+
+    internal sealed class ModPackage
+    {
+        public string Dir;
+        public string ModName;
+        public string BackupDir;
+        public string IndexSha;
+        public List<string> Files = new List<string>();
+        public string[] Zips;
+        /// <summary>Resource prefix ("mods/hd-items/") when the package is built into the exe.</summary>
+        public string Embedded;
+
+        public bool BuiltIn { get { return Embedded != null; } }
+
+        public ZipArchive OpenZip(string zip)
+        {
+            if (BuiltIn) return new ZipArchive(Assembly.GetExecutingAssembly().GetManifestResourceStream(zip), ZipArchiveMode.Read);
+            return ZipFile.OpenRead(zip);
+        }
+
+        public bool IsHdItems { get { return BackupDir.IndexOf("hd-items", StringComparison.OrdinalIgnoreCase) >= 0; } }
+
+        public string DisplayName
+        {
+            get
+            {
+                if (IsHdItems) return "HD Items";
+                if (BackupDir.IndexOf("shiny", StringComparison.OrdinalIgnoreCase) >= 0) return "Better Shiny + aura";
+                return Path.GetFileNameWithoutExtension(ModName);
+            }
+        }
+
+        public string Summary
+        {
+            get
+            {
+                string what = IsHdItems ? Files.Count + " high resolution item icons"
+                    : BackupDir.IndexOf("shiny", StringComparison.OrdinalIgnoreCase) >= 0 ? Files.Count + " shiny sprites with aura, battle and overworld"
+                    : Files.Count + " files";
+                return what + ". From " + ModName + (BuiltIn ? ", built into the patcher." : ", in " + Path.GetFileName(Dir.TrimEnd(Path.DirectorySeparatorChar)) + ".");
+            }
+        }
+
+        public static ModPackage LoadEmbedded(string resource)
+        {
+            Assembly asm = Assembly.GetExecutingAssembly();
+            string json;
+            using (StreamReader r = new StreamReader(asm.GetManifestResourceStream(resource), Encoding.UTF8)) json = r.ReadToEnd();
+            string prefix = resource.Substring(0, resource.LastIndexOf('/') + 1);
+            ModPackage p = Parse(json, resource);
+            p.Embedded = prefix;
+            p.Dir = "built in";
+            p.Zips = asm.GetManifestResourceNames().Where(n => n.StartsWith(prefix, StringComparison.Ordinal) && n.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                        .OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray();
+            return p;
+        }
+
+        public static ModPackage Load(string manifestPath)
+        {
+            ModPackage p = Parse(File.ReadAllText(manifestPath, Encoding.UTF8), manifestPath);
+            p.Dir = Path.GetDirectoryName(manifestPath);
+            p.Zips = Directory.GetFiles(p.Dir, "*.zip").OrderBy(z => z, StringComparer.OrdinalIgnoreCase).ToArray();
+            return p;
+        }
+
+        private static ModPackage Parse(string json, string manifestPath)
+        {
+            Dictionary<string, object> m = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }
+                .Deserialize<Dictionary<string, object>>(json);
+            ModPackage p = new ModPackage();
+            p.ModName = m.ContainsKey("mod") ? Convert.ToString(m["mod"]) : Path.GetFileName(manifestPath);
+            p.BackupDir = Convert.ToString(m["backupDir"]);
+            p.IndexSha = m.ContainsKey("indexBaseSha256") ? Convert.ToString(m["indexBaseSha256"]) : null;
+            foreach (object f in (IEnumerable)m["files"]) p.Files.Add(Convert.ToString(f));
+            if (string.IsNullOrEmpty(p.BackupDir) || p.BackupDir.Contains("..") || Path.IsPathRooted(p.BackupDir))
+                throw new InvalidDataException("Bad backupDir in " + manifestPath);
+            return p;
+        }
+    }
+
+    internal static class Mods
+    {
+        public const string BuiltInRoot = "<built in>";
+
+        /// <summary>Where mods come from, first match per mod wins: a folder picked in the wizard, then the
+        /// mods built into the exe, then a mods folder beside it, then the user's MODS\converted.</summary>
+        public static IEnumerable<string> DefaultRoots()
+        {
+            string chosen = Settings.Get("modsDir");
+            if (!string.IsNullOrEmpty(chosen)) yield return chosen;
+            yield return BuiltInRoot;
+            yield return Path.Combine(Payload.ExeDir, "mods");
+            yield return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MonMMO 0.2.222 UI Source", "MODS", "converted");
+        }
+
+        public static bool HasBuiltIn()
+        {
+            return Assembly.GetExecutingAssembly().GetManifestResourceNames().Any(n => n.StartsWith("mods/", StringComparison.Ordinal));
+        }
+
+        /// <summary>Finds mod packages (folders with a *-manifest.json) up to two levels under each root.</summary>
+        public static List<ModPackage> Scan(IEnumerable<string> roots, Action<string> warn)
+        {
+            Dictionary<string, ModPackage> byBackup = new Dictionary<string, ModPackage>(StringComparer.OrdinalIgnoreCase);
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            foreach (string root in roots)
+            {
+                if (root == BuiltInRoot)
+                {
+                    foreach (string res in Assembly.GetExecutingAssembly().GetManifestResourceNames()
+                                 .Where(n => n.StartsWith("mods/", StringComparison.Ordinal) && n.EndsWith("-manifest.json", StringComparison.Ordinal)))
+                    {
+                        try
+                        {
+                            ModPackage p = ModPackage.LoadEmbedded(res);
+                            if (p.Zips.Length > 0 && !byBackup.ContainsKey(p.BackupDir)) byBackup[p.BackupDir] = p;
+                        }
+                        catch (Exception ex) { if (warn != null) warn("Skipped built-in " + res + ": " + ex.Message); }
+                    }
+                    continue;
+                }
+                if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
+                List<string> dirs = new List<string> { root };
+                try
+                {
+                    foreach (string d1 in Directory.GetDirectories(root))
+                    {
+                        dirs.Add(d1);
+                        dirs.AddRange(Directory.GetDirectories(d1));
+                    }
+                }
+                catch (Exception) { }
+                foreach (string d in dirs)
+                {
+                    string[] manifests;
+                    try { manifests = Directory.GetFiles(d, "*-manifest.json"); }
+                    catch (Exception) { continue; }
+                    foreach (string mf in manifests)
+                    {
+                        if (!seen.Add(Path.GetFullPath(mf))) continue;
+                        try
+                        {
+                            ModPackage p = Load(mf);
+                            if (p.Zips.Length == 0) continue;
+                            if (!byBackup.ContainsKey(p.BackupDir)) byBackup[p.BackupDir] = p;
+                        }
+                        catch (Exception ex) { if (warn != null) warn("Skipped " + mf + ": " + ex.Message); }
+                    }
+                }
+            }
+            return byBackup.Values.OrderBy(p => p.DisplayName).ToList();
+        }
+
+        private static ModPackage Load(string mf) { return ModPackage.Load(mf); }
+
+        public static string Baked(string gameRoot) { return Path.Combine(gameRoot, "baked"); }
+
+        /// <summary>The backup the first, one-off HD items script made (baked\ui\icons\item.before-hd).</summary>
+        public static string LegacyHdBackup(string gameRoot)
+        {
+            return Path.Combine(Baked(gameRoot), "ui", "icons", "item.before-hd");
+        }
+
+        public static bool IsInstalled(string gameRoot, ModPackage p)
+        {
+            return Directory.Exists(Path.Combine(gameRoot, p.BackupDir)) || (p.IsHdItems && Directory.Exists(LegacyHdBackup(gameRoot)));
+        }
+
+        public static bool IsLegacy(string gameRoot, ModPackage p)
+        {
+            return p.IsHdItems && Directory.Exists(LegacyHdBackup(gameRoot)) && !Directory.Exists(Path.Combine(gameRoot, p.BackupDir));
+        }
+
+        private static string Rel(string rel) { return rel.Replace('/', Path.DirectorySeparatorChar); }
+
+        private static string Sha256(string path)
+        {
+            using (SHA256 s = SHA256.Create())
+            using (FileStream fs = File.OpenRead(path))
+            {
+                return BitConverter.ToString(s.ComputeHash(fs)).Replace("-", "").ToLowerInvariant();
+            }
+        }
+
+        private static List<string> ReadAdded(string bak)
+        {
+            string f = Path.Combine(bak, "added.txt");
+            return File.Exists(f) ? File.ReadAllLines(f).Where(l => l.Length > 0).ToList() : new List<string>();
+        }
+
+        /// <summary>
+        /// Moves the old HD items script's backup (Install-HD-Items.bat: replaced icons saved as
+        /// item.before-hd\<id>.png, added icons marked by an empty <id>.new) into this package's backup
+        /// layout, so the normal undo restores it.
+        /// </summary>
+        private static void AdoptLegacyHd(string gameRoot, ModPackage p, Action<string> log)
+        {
+            string legacy = LegacyHdBackup(gameRoot);
+            if (!Directory.Exists(legacy)) return;
+            string bak = Path.Combine(gameRoot, p.BackupDir);
+            string bakItems = Path.Combine(bak, "ui", "icons", "item");
+            Directory.CreateDirectory(bakItems);
+            List<string> added = ReadAdded(bak);
+            int moved = 0, marked = 0;
+            foreach (string f in Directory.GetFiles(legacy, "*.png"))
+            {
+                string dst = Path.Combine(bakItems, Path.GetFileName(f));
+                string rel = "ui/icons/item/" + Path.GetFileName(f);
+                if (File.Exists(dst) || added.Contains(rel)) continue;
+                File.Copy(f, dst);
+                moved++;
+            }
+            foreach (string f in Directory.GetFiles(legacy, "*.new"))
+            {
+                string rel = "ui/icons/item/" + Path.GetFileNameWithoutExtension(f) + ".png";
+                if (File.Exists(Path.Combine(bakItems, Path.GetFileNameWithoutExtension(f) + ".png")) || added.Contains(rel)) continue;
+                added.Add(rel);
+                marked++;
+            }
+            File.WriteAllLines(Path.Combine(bak, "added.txt"), added.ToArray());
+            Directory.Delete(legacy, true);
+            log("Took over the old HD Items backup (" + moved + " original icons, " + marked + " added) so it can be undone from here.");
+        }
+
+        public static void Install(string gameRoot, ModPackage p, Action<string> log, Action<int> progress)
+        {
+            string baked = Baked(gameRoot);
+            string bak = Path.Combine(gameRoot, p.BackupDir);
+            string index = Path.Combine(baked, "ui", "battle", "species", "index.json");
+            if (!File.Exists(index)) throw new InvalidOperationException("MonMMO game data not found at " + baked);
+
+            if (!string.IsNullOrEmpty(p.IndexSha))
+            {
+                string indexBak = Path.Combine(bak, "ui", "battle", "species", "index.json");
+                bool already = File.Exists(indexBak) && Sha256(indexBak) == p.IndexSha;
+                if (Sha256(index) != p.IndexSha && !already)
+                {
+                    throw new InvalidOperationException(p.DisplayName + ": the game's battle sprite index changed since this package was made " +
+                        "(the launcher probably updated the game). Nothing was changed. Convert the .mod again for this game version.");
+                }
+            }
+
+            if (p.IsHdItems) AdoptLegacyHd(gameRoot, p, log);
+
+            Directory.CreateDirectory(bak);
+            List<string> added = ReadAdded(bak);
+            HashSet<string> wanted = new HashSet<string>(p.Files, StringComparer.OrdinalIgnoreCase);
+            List<ZipArchive> zips = new List<ZipArchive>();
+            int n = 0, backedUp = 0;
+            try
+            {
+                Dictionary<string, ZipArchiveEntry> entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
+                foreach (string z in p.Zips)
+                {
+                    ZipArchive za = p.OpenZip(z);
+                    zips.Add(za);
+                    foreach (ZipArchiveEntry e in za.Entries)
+                    {
+                        if (wanted.Contains(e.FullName)) entries[e.FullName] = e;
+                    }
+                }
+                int i = 0;
+                foreach (string rel in p.Files)
+                {
+                    i++;
+                    if (i % 50 == 0) progress(i * 100 / p.Files.Count);
+                    ZipArchiveEntry entry;
+                    if (!entries.TryGetValue(rel, out entry)) continue;
+                    if (rel.Contains("..")) continue;
+                    string dst = Path.Combine(baked, Rel(rel));
+                    string b = Path.Combine(bak, Rel(rel));
+                    if (File.Exists(dst))
+                    {
+                        if (!File.Exists(b) && !added.Contains(rel))
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(b));
+                            File.Copy(dst, b);
+                            backedUp++;
+                        }
+                    }
+                    else if (!added.Contains(rel))
+                    {
+                        added.Add(rel);
+                    }
+                    Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                    entry.ExtractToFile(dst, true);
+                    n++;
+                }
+            }
+            finally
+            {
+                foreach (ZipArchive za in zips) za.Dispose();
+                File.WriteAllLines(Path.Combine(bak, "added.txt"), added.ToArray());
+            }
+            progress(100);
+            log(p.DisplayName + ": installed " + n + " files, " + backedUp + " originals backed up to " + p.BackupDir + ".");
+        }
+
+        public static void Uninstall(string gameRoot, ModPackage p, Action<string> log)
+        {
+            if (IsLegacy(gameRoot, p)) AdoptLegacyHd(gameRoot, p, log);
+            string baked = Baked(gameRoot);
+            string bak = Path.Combine(gameRoot, p.BackupDir);
+            if (!Directory.Exists(bak))
+            {
+                log(p.DisplayName + ": no backup found, nothing to undo.");
+                return;
+            }
+            int removed = 0, restored = 0;
+            foreach (string rel in ReadAdded(bak))
+            {
+                if (rel.Contains("..")) continue;
+                string f = Path.Combine(baked, Rel(rel));
+                if (File.Exists(f)) { File.Delete(f); removed++; }
+            }
+            File.Delete(Path.Combine(bak, "added.txt"));
+            string root = Path.GetFullPath(bak).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            foreach (string f in Directory.GetFiles(bak, "*", SearchOption.AllDirectories))
+            {
+                string rel = Path.GetFullPath(f).Substring(root.Length);
+                string dst = Path.Combine(baked, rel);
+                Directory.CreateDirectory(Path.GetDirectoryName(dst));
+                File.Copy(f, dst, true);
+                restored++;
+            }
+            Directory.Delete(bak, true);
+            log(p.DisplayName + ": restored " + restored + " original files and removed " + removed + " added ones.");
+        }
+    }
+
+    // ------------------------------------------------------------------ wizard
+
+    internal sealed class Step
+    {
+        public string Name;
+        public Action<Action<string>, Action<int>> Run;
+    }
+
+    public sealed class WizardForm : Form
+    {
+        private enum Page { Welcome, Client, Mods, Progress }
+
+        private Page page;
+        private readonly Image art;
+        private string gameDir;
+
+        private readonly Label lblTitle = new Label();
+        private readonly Label lblSub = new Label();
+        private readonly GlassButton btnBack = new GlassButton("Go Back", false);
+        private readonly GlassButton btnNext = new GlassButton("Start Patch", true);
+        private readonly GlassButton btnExtra = new GlassButton("Launch MonMMO", false);
+
+        private readonly List<Control> welcome = new List<Control>();
+        private readonly List<Control> client = new List<Control>();
+        private readonly List<Control> mods = new List<Control>();
+        private readonly List<Control> progress = new List<Control>();
+
+        // welcome
+        private ChoiceCard cardClient, cardMods;
+        private Label lblGame, lblLauncher;
+        private GlassButton btnChangeGame;
+
+        // client page
+        private OptionRow rClientInstall, rClientRestore;
+        private readonly Dictionary<ClientPart, OptionRow> partRows = new Dictionary<ClientPart, OptionRow>();
+        private OptionRow rowLauncher, rowShortcut;
+
+        // mods page
+        private OptionRow rModInstall, rModUninstall;
+        private readonly List<OptionRow> modRows = new List<OptionRow>();
+        private Label lblModsEmpty, lblModsDir;
+        private GlassButton btnModsDir;
+        private List<ModPackage> packages = new List<ModPackage>();
+
+        // progress page
+        private GlassProgress bar;
+        private TextBox txtLog;
+        private Label lblStep;
+        private bool running;
+        private Page cameFrom;
+
+        public WizardForm(string initialDir)
+        {
+            Text = "The MonMMO Patcher";
+            ClientSize = new Size(780, 600);
+            FormBorderStyle = FormBorderStyle.FixedSingle;
+            MaximizeBox = false;
+            StartPosition = FormStartPosition.CenterScreen;
+            BackColor = Theme.Ink;
+            ForeColor = Theme.Text;
+            Font = Theme.Body;
+            DoubleBuffered = true;
+            try { Icon = Icon.ExtractAssociatedIcon(Assembly.GetExecutingAssembly().Location); } catch (Exception) { }
+
+            using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream("wizard-bg.jpg"))
+            {
+                if (s != null) art = Image.FromStream(new MemoryStream(ReadAll(s)));
+            }
+            if (art == null)
+            {
+                string f = Payload.FindFile("wizard-bg.jpg");
+                if (f != null) art = Image.FromFile(f);
+            }
+
+            gameDir = Client.ResolveAppDir(initialDir) != null ? initialDir : Client.DetectInstallDir();
+
+            Header(lblTitle, Theme.Title, Theme.Text, new Rectangle(36, 26, 700, 40));
+            Header(lblSub, Theme.Subtitle, Theme.Muted, new Rectangle(38, 66, 700, 24));
+
+            btnBack.Bounds = new Rectangle(30, ClientSize.Height - 60, 140, 44);
+            btnNext.Bounds = new Rectangle(ClientSize.Width - 200, ClientSize.Height - 60, 170, 44);
+            btnExtra.Bounds = new Rectangle(ClientSize.Width - 360, ClientSize.Height - 60, 150, 44);
+            btnBack.Click += OnBack;
+            btnNext.Click += OnNext;
+            btnExtra.Click += (s, e) => LaunchGame();
+            Controls.Add(btnBack);
+            Controls.Add(btnNext);
+            Controls.Add(btnExtra);
+
+            BuildWelcome();
+            BuildClient();
+            BuildMods();
+            BuildProgress();
+            ShowPage(Page.Welcome);
+        }
+
+        private static byte[] ReadAll(Stream s)
+        {
+            using (MemoryStream ms = new MemoryStream()) { s.CopyTo(ms); return ms.ToArray(); }
+        }
+
+        protected override void OnHandleCreated(EventArgs e)
+        {
+            base.OnHandleCreated(e);
+            try
+            {
+                int on = 1;
+                DwmSetWindowAttribute(Handle, 20, ref on, 4); // dark title bar on Windows 10/11
+            }
+            catch (Exception) { }
+        }
+
+        [DllImport("dwmapi.dll")]
+        private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size);
+
+        private Label Header(Label l, Font f, Color c, Rectangle r)
+        {
+            l.Font = f;
+            l.ForeColor = c;
+            l.BackColor = Color.Transparent;
+            l.Bounds = r;
+            l.AutoSize = false;
+            l.UseMnemonic = false;
+            Controls.Add(l);
+            return l;
+        }
+
+        private Label Text_(List<Control> pageList, string text, Font f, Color c, Rectangle r)
+        {
+            Label l = new Label { Text = text, Font = f, ForeColor = c, BackColor = Color.Transparent, Bounds = r, AutoSize = false, UseMnemonic = false };
+            Controls.Add(l);
+            pageList.Add(l);
+            return l;
+        }
+
+        private T Add<T>(List<Control> pageList, T c) where T : Control
+        {
+            Controls.Add(c);
+            pageList.Add(c);
+            return c;
+        }
+
+        private Rectangle Panel { get { return new Rectangle(24, 104, ClientSize.Width - 48, ClientSize.Height - 104 - 80); } }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            Theme.Prepare(g);
+            Rectangle all = ClientRectangle;
+            if (art != null)
+            {
+                float scale = Math.Max((float)all.Width / art.Width, (float)all.Height / art.Height);
+                float w = art.Width * scale, h = art.Height * scale;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.DrawImage(art, (all.Width - w) / 2, (all.Height - h) / 2, w, h);
+                using (LinearGradientBrush shade = new LinearGradientBrush(all, Color.FromArgb(236, 8, 10, 18), Color.FromArgb(150, 8, 10, 18), 0f))
+                {
+                    g.FillRectangle(shade, all);
+                }
             }
             else
             {
-                string[] lines = File.ReadAllLines(cfgPath, Encoding.UTF8);
-                List<string> outLines = new List<string>(lines.Length);
-                foreach (string line in lines)
+                using (LinearGradientBrush bg = new LinearGradientBrush(all, Color.FromArgb(12, 15, 28), Color.FromArgb(22, 28, 52), 60f))
                 {
-                    if (line.IndexOf(PatchJarName, StringComparison.OrdinalIgnoreCase) < 0)
+                    g.FillRectangle(bg, all);
+                }
+                using (GraphicsPath glow = new GraphicsPath())
+                {
+                    glow.AddEllipse(all.Width - 360, -220, 640, 520);
+                    using (PathGradientBrush pg = new PathGradientBrush(glow) { CenterColor = Color.FromArgb(60, Theme.Cyan2), SurroundColors = new[] { Color.FromArgb(0, Theme.Cyan2) } })
                     {
-                        outLines.Add(line);
+                        g.FillPath(pg, glow);
                     }
                 }
-                File.WriteAllLines(cfgPath, outLines.ToArray(), new UTF8Encoding(false));
-                log("Removed Dark Glass classpath entry from MonMMO.cfg.");
             }
 
-            if (File.Exists(targetJar))
+            // bottom bar
+            Rectangle barRect = new Rectangle(0, all.Height - 76, all.Width, 76);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb(150, 6, 8, 14))) g.FillRectangle(b, barRect);
+            using (Pen p = new Pen(Theme.Line)) g.DrawLine(p, 0, barRect.Y, all.Width, barRect.Y);
+
+            // accent under the title
+            using (LinearGradientBrush acc = new LinearGradientBrush(new Rectangle(38, 94, 160, 2), Theme.Cyan, Color.FromArgb(0, Theme.Cyan), 0f))
             {
-                File.Delete(targetJar);
-                log("Removed " + PatchJarName + ".");
+                g.FillRectangle(acc, 38, 94, 160, 2);
             }
-            log("Original MonMMO UI restored.");
+
+            if (page != Page.Welcome)
+            {
+                RectangleF r = Panel;
+                using (GraphicsPath p = Theme.Round(r, 14))
+                using (SolidBrush b = new SolidBrush(Theme.Glass))
+                using (Pen pen = new Pen(Theme.Line))
+                {
+                    g.FillPath(b, p);
+                    g.DrawPath(pen, p);
+                }
+            }
         }
+
+        // ---------------- pages
+
+        private void BuildWelcome()
+        {
+            cardClient = Add(welcome, new ChoiceCard
+            {
+                Title = "Launcher & Client Patch",
+                Description = "Dark Glass HUD, battle UI and Poke Mart, HD minimap, title backgrounds, and the restyled launcher with a working Remember Me.",
+                Icon = Glyph.Patch,
+                Bounds = new Rectangle(28, 116, ClientSize.Width - 56, 160)
+            });
+            cardMods = Add(welcome, new ChoiceCard
+            {
+                Title = "Install Mods",
+                Description = "Add your converted mods, like HD Items and Better Shiny + aura. Every replaced file is backed up and can be undone.",
+                Icon = Glyph.Mods,
+                Bounds = new Rectangle(28, 284, ClientSize.Width - 56, 160)
+            });
+            cardClient.Click += (s, e) => ShowPage(Page.Client);
+            cardMods.Click += (s, e) => ShowPage(Page.Mods);
+
+            lblGame = Text_(welcome, "", Theme.Small, Theme.Muted, new Rectangle(40, 466, ClientSize.Width - 200, 20));
+            lblLauncher = Text_(welcome, "", Theme.Small, Theme.Muted, new Rectangle(40, 486, ClientSize.Width - 200, 20));
+            btnChangeGame = Add(welcome, new GlassButton("Change folder", false) { Bounds = new Rectangle(ClientSize.Width - 170, 462, 140, 42) });
+            btnChangeGame.Click += (s, e) => PickGameDir();
+        }
+
+        private void BuildClient()
+        {
+            Rectangle p = Panel;
+            int x = p.X + 16, w = p.Width - 32, y = p.Y + 14;
+            Text_(client, "WHAT TO DO", Theme.Section, Theme.Cyan, new Rectangle(x + 4, y, 200, 16));
+            y += 20;
+            rClientInstall = Add(client, new OptionRow { Radio = true, Group = "client", Compact = true, Title = "Install / Update", Bounds = new Rectangle(x, y, 200, 38) });
+            rClientRestore = Add(client, new OptionRow { Radio = true, Group = "client", Compact = true, Title = "Restore originals", Bounds = new Rectangle(x + 212, y, 200, 38) });
+            rClientInstall.CheckedChanged += (s, e) => RefreshClient();
+            y += 52;
+
+            Text_(client, "GAME CLIENT", Theme.Section, Theme.Cyan, new Rectangle(x + 4, y, 200, 16));
+            y += 18;
+            foreach (ClientPart part in Client.Parts)
+            {
+                OptionRow row = Add(client, new OptionRow { Title = part.Title, Description = part.Description, Bounds = new Rectangle(x, y, w, 52), Tag2 = part });
+                row.CheckedChanged += (s, e) => UpdateButtons();
+                partRows[part] = row;
+                y += 54;
+            }
+            y += 6;
+            Text_(client, "LAUNCHER", Theme.Section, Theme.Cyan, new Rectangle(x + 4, y, 200, 16));
+            y += 18;
+            rowLauncher = Add(client, new OptionRow
+            {
+                Title = "Dark Glass Launcher",
+                Description = "Restyled launcher with art backgrounds and a working Remember Me. Installed beside the original.",
+                Bounds = new Rectangle(x, y, w, 52)
+            });
+            rowLauncher.CheckedChanged += (s, e) => { rowShortcut.Enabled = rowLauncher.Checked && rClientInstall.Checked; UpdateButtons(); };
+            y += 50;
+            rowShortcut = Add(client, new OptionRow { Title = "Add a desktop shortcut", Bounds = new Rectangle(x + 30, y, 300, 30) });
+        }
+
+        private void BuildMods()
+        {
+            Rectangle p = Panel;
+            int x = p.X + 16, w = p.Width - 32, y = p.Y + 14;
+            Text_(mods, "WHAT TO DO", Theme.Section, Theme.Cyan, new Rectangle(x + 4, y, 200, 16));
+            y += 20;
+            rModInstall = Add(mods, new OptionRow { Radio = true, Group = "mods", Compact = true, Title = "Install", Bounds = new Rectangle(x, y, 200, 38) });
+            rModUninstall = Add(mods, new OptionRow { Radio = true, Group = "mods", Compact = true, Title = "Uninstall", Bounds = new Rectangle(x + 212, y, 200, 38) });
+            rModInstall.CheckedChanged += (s, e) => RefreshMods(false);
+            y += 52;
+            Text_(mods, "MODS FOUND", Theme.Section, Theme.Cyan, new Rectangle(x + 4, y, 200, 16));
+            lblModsEmpty = Text_(mods, "No converted mods found yet. Choose the folder that holds them (each mod is a *-manifest.json with its .zip files), " +
+                "for example MODS\\converted.", Theme.Body, Theme.Muted, new Rectangle(x + 4, y + 26, w - 8, 60));
+
+            int by = p.Bottom - 54;
+            lblModsDir = Text_(mods, "", Theme.Small, Theme.Muted, new Rectangle(x + 4, by + 2, w - 170, 36));
+            btnModsDir = Add(mods, new GlassButton("Mods folder...", false) { Bounds = new Rectangle(p.Right - 172, by - 2, 156, 42) });
+            btnModsDir.Click += (s, e) => PickModsDir();
+        }
+
+        private void BuildProgress()
+        {
+            Rectangle p = Panel;
+            lblStep = Text_(progress, "", Theme.RowTitle, Theme.Text, new Rectangle(p.X + 20, p.Y + 18, p.Width - 40, 22));
+            bar = Add(progress, new GlassProgress { Bounds = new Rectangle(p.X + 20, p.Y + 46, p.Width - 40, 14) });
+            txtLog = Add(progress, new TextBox
+            {
+                Multiline = true,
+                ReadOnly = true,
+                ScrollBars = ScrollBars.Vertical,
+                BorderStyle = BorderStyle.None,
+                BackColor = Color.FromArgb(12, 14, 22),
+                ForeColor = Color.FromArgb(196, 206, 232),
+                Font = Theme.Mono,
+                Bounds = new Rectangle(p.X + 20, p.Y + 76, p.Width - 40, p.Height - 96)
+            });
+        }
+
+        private void ShowPage(Page next)
+        {
+            page = next;
+            foreach (Control c in welcome) c.Visible = next == Page.Welcome;
+            foreach (Control c in client) c.Visible = next == Page.Client;
+            foreach (Control c in mods) c.Visible = next == Page.Mods;
+            foreach (Control c in progress) c.Visible = next == Page.Progress;
+            btnExtra.Visible = false;
+
+            switch (next)
+            {
+                case Page.Welcome:
+                    lblTitle.Text = "Welcome to The MonMMO Patcher";
+                    lblSub.Text = "What would you like to do?";
+                    btnBack.Text = "Exit";
+                    btnBack.Enabled = true;
+                    btnNext.Visible = false;
+                    RefreshWelcome();
+                    break;
+                case Page.Client:
+                    lblTitle.Text = "Launcher & Client Patch";
+                    lblSub.Text = "Choose what to install. Originals are backed up first and can be restored any time.";
+                    btnBack.Text = "Go Back";
+                    btnNext.Visible = true;
+                    if (!rClientInstall.Checked && !rClientRestore.Checked) rClientInstall.Checked = true;
+                    RefreshClient();
+                    break;
+                case Page.Mods:
+                    lblTitle.Text = "Install Mods";
+                    lblSub.Text = "Pick the mods to add. Replaced game files are backed up first and can be undone.";
+                    btnBack.Text = "Go Back";
+                    btnNext.Visible = true;
+                    if (!rModInstall.Checked && !rModUninstall.Checked) rModInstall.Checked = true;
+                    RefreshMods(true);
+                    break;
+                case Page.Progress:
+                    btnBack.Text = "Back to Start";
+                    btnNext.Visible = true;
+                    btnNext.Text = "Close";
+                    break;
+            }
+            Invalidate(true);
+        }
+
+        private string AppDir { get { return Client.ResolveAppDir(gameDir); } }
+
+        private void RefreshWelcome()
+        {
+            string app = AppDir;
+            if (app == null)
+            {
+                lblGame.Text = "Game: not found. Choose your MonMMO folder (the one with MonMMO.exe).";
+                lblGame.ForeColor = Theme.Bad;
+            }
+            else
+            {
+                int on = Client.Parts.Count(pt => Client.IsInstalled(app, pt));
+                lblGame.Text = "Game: " + Client.GameRoot(app) + "   (" + (on == 0 ? "not patched" : on + " of " + Client.Parts.Length + " patch parts active") + ")";
+                lblGame.ForeColor = on == 0 ? Theme.Muted : Theme.Ok;
+            }
+            lblLauncher.Text = Launcher.Found
+                ? "Launcher: " + Launcher.Dir + (Launcher.Installed ? "   (Dark Glass installed)" : "")
+                : "Launcher: not found (install the MonMMO Launcher first to use the Dark Glass launcher)";
+            lblLauncher.ForeColor = Launcher.Installed ? Theme.Ok : Theme.Muted;
+            cardClient.Enabled = true;
+            cardMods.Enabled = true;
+            cardClient.Footer = app == null ? "Pick the game folder first" : null;
+            cardMods.Footer = null;
+            cardClient.Invalidate();
+        }
+
+        private static string StateText(PartState s, out Color c)
+        {
+            switch (s)
+            {
+                case PartState.Installed: c = Theme.Ok; return "Installed";
+                case PartState.UpdateReady: c = Theme.Warn; return "Update ready";
+                case PartState.Partial: c = Theme.Warn; return "Partly installed";
+                default: c = Theme.Dim; return "Not installed";
+            }
+        }
+
+        private void RefreshClient()
+        {
+            string app = AppDir;
+            bool install = rClientInstall.Checked;
+            foreach (KeyValuePair<ClientPart, OptionRow> kv in partRows)
+            {
+                OptionRow row = kv.Value;
+                if (app == null)
+                {
+                    row.Status = "Game not found";
+                    row.StatusColor = Theme.Bad;
+                    row.Enabled = false;
+                    row.Checked = false;
+                    continue;
+                }
+                PartState s = Client.State(app, kv.Key);
+                Color c;
+                row.Status = StateText(s, out c);
+                row.StatusColor = c;
+                bool hasPayload = Client.HasPayload(kv.Key);
+                if (install && !hasPayload)
+                {
+                    row.Status = "Not in this patcher";
+                    row.StatusColor = Theme.Dim;
+                }
+                row.Enabled = install ? hasPayload : s != PartState.NotInstalled;
+                row.Checked = row.Enabled;
+                row.Invalidate();
+            }
+
+            {
+                PartState s = Launcher.State();
+                Color c;
+                rowLauncher.Status = StateText(s, out c);
+                rowLauncher.StatusColor = c;
+                bool has = Payload.Has(Launcher.PayloadName);
+                if (!Launcher.Found) { rowLauncher.Status = "Launcher not found"; rowLauncher.StatusColor = Theme.Bad; }
+                else if (install && !has) { rowLauncher.Status = "Not in this patcher"; rowLauncher.StatusColor = Theme.Dim; }
+                rowLauncher.Enabled = Launcher.Found && (install ? has : Launcher.Installed);
+                rowLauncher.Checked = rowLauncher.Enabled;
+                rowShortcut.Title = install ? "Add a desktop shortcut" : "Also remove the desktop shortcut";
+                rowShortcut.Visible = page == Page.Client && install;
+                rowShortcut.Enabled = rowLauncher.Checked;
+                rowShortcut.Checked = install && !File.Exists(Launcher.Shortcut);
+                rowLauncher.Invalidate();
+            }
+            UpdateButtons();
+        }
+
+        private void RefreshMods(bool rescan)
+        {
+            string app = AppDir;
+            if (rescan)
+            {
+                foreach (OptionRow r in modRows) { Controls.Remove(r); mods.Remove(r); r.Dispose(); }
+                modRows.Clear();
+                packages = Mods.Scan(Mods.DefaultRoots(), null);
+                Rectangle p = Panel;
+                int y = p.Y + 104;
+                foreach (ModPackage pkg in packages.Take(4))
+                {
+                    OptionRow row = Add(mods, new OptionRow
+                    {
+                        Title = pkg.DisplayName,
+                        Description = pkg.Summary,
+                        Bounds = new Rectangle(p.X + 16, y, p.Width - 32, 56),
+                        Tag2 = pkg
+                    });
+                    row.CheckedChanged += (s, e) => UpdateButtons();
+                    modRows.Add(row);
+                    y += 58;
+                }
+                foreach (OptionRow r in modRows) r.Visible = page == Page.Mods;
+            }
+            lblModsEmpty.Visible = page == Page.Mods && modRows.Count == 0;
+            lblModsDir.Text = "Looking in: " + string.Join("  |  ", Mods.DefaultRoots().Where(r => r == Mods.BuiltInRoot ? Mods.HasBuiltIn() : Directory.Exists(r))
+                .Select(r => r == Mods.BuiltInRoot ? "built into the patcher" : r).DefaultIfEmpty("(no mods folder yet)").ToArray());
+
+            bool install = rModInstall.Checked;
+            string gameRoot = app == null ? null : Client.GameRoot(app);
+            foreach (OptionRow row in modRows)
+            {
+                ModPackage pkg = (ModPackage)row.Tag2;
+                if (gameRoot == null)
+                {
+                    row.Status = "Game not found"; row.StatusColor = Theme.Bad; row.Enabled = false; row.Checked = false;
+                    continue;
+                }
+                bool on = Mods.IsInstalled(gameRoot, pkg);
+                row.Status = on ? (Mods.IsLegacy(gameRoot, pkg) ? "Installed (old script)" : "Installed") : "Not installed";
+                row.StatusColor = on ? Theme.Ok : Theme.Dim;
+                row.Enabled = install || on;
+                row.Checked = install ? !on : on;
+                row.Invalidate();
+            }
+            UpdateButtons();
+        }
+
+        private void UpdateButtons()
+        {
+            if (page == Page.Client)
+            {
+                bool install = rClientInstall.Checked;
+                btnNext.Text = install ? "Start Patch" : "Restore Selected";
+                btnNext.Enabled = partRows.Values.Any(r => r.Checked && r.Enabled) || (rowLauncher.Checked && rowLauncher.Enabled);
+                if (rowShortcut != null) rowShortcut.Enabled = rowLauncher.Checked && install;
+            }
+            else if (page == Page.Mods)
+            {
+                btnNext.Text = rModInstall.Checked ? "Install Mods" : "Uninstall Selected";
+                btnNext.Enabled = modRows.Any(r => r.Checked && r.Enabled);
+            }
+        }
+
+        // ---------------- actions
+
+        private void PickGameDir()
+        {
+            using (FolderBrowserDialog dlg = new FolderBrowserDialog())
+            {
+                dlg.Description = "Select the MonMMO game folder (the one with MonMMO.exe and the app folder)";
+                if (!string.IsNullOrEmpty(gameDir) && Directory.Exists(gameDir)) dlg.SelectedPath = gameDir;
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                if (Client.ResolveAppDir(dlg.SelectedPath) == null)
+                {
+                    MessageBox.Show(this, "MonMMO.cfg was not found in that folder or its app subfolder.", "The MonMMO Patcher", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    return;
+                }
+                gameDir = dlg.SelectedPath;
+                Settings.Set("gameDir", gameDir);
+                RefreshWelcome();
+            }
+        }
+
+        private void PickModsDir()
+        {
+            using (FolderBrowserDialog dlg = new FolderBrowserDialog())
+            {
+                dlg.Description = "Select the folder that holds your converted mods (for example MODS\\converted)";
+                string cur = Settings.Get("modsDir");
+                if (!string.IsNullOrEmpty(cur) && Directory.Exists(cur)) dlg.SelectedPath = cur;
+                if (dlg.ShowDialog(this) != DialogResult.OK) return;
+                Settings.Set("modsDir", dlg.SelectedPath);
+                RefreshMods(true);
+            }
+        }
+
+        private void OnBack(object sender, EventArgs e)
+        {
+            if (running) return;
+            if (page == Page.Welcome) Close();
+            else ShowPage(Page.Welcome);
+        }
+
+        private void OnNext(object sender, EventArgs e)
+        {
+            if (running) return;
+            if (page == Page.Progress) { Close(); return; }
+            if (Client.IsRunning())
+            {
+                MessageBox.Show(this, "MonMMO is running. Close the game first, then press Start again.", "The MonMMO Patcher", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            List<Step> steps = page == Page.Client ? ClientSteps() : ModSteps();
+            if (steps.Count == 0) return;
+            cameFrom = page;
+            Run(steps);
+        }
+
+        private List<Step> ClientSteps()
+        {
+            List<Step> steps = new List<Step>();
+            string app = AppDir;
+            bool install = rClientInstall.Checked;
+            List<ClientPart> chosen = partRows.Where(kv => kv.Value.Checked && kv.Value.Enabled).Select(kv => kv.Key).ToList();
+            if (app != null && chosen.Count > 0)
+            {
+                foreach (ClientPart part in chosen)
+                {
+                    ClientPart pt = part;
+                    steps.Add(new Step
+                    {
+                        Name = (install ? "Installing " : "Removing ") + pt.Title,
+                        Run = (log, prog) => { if (install) Client.Install(app, pt, log); else Client.Remove(app, pt, log); }
+                    });
+                }
+                steps.Add(new Step { Name = "Updating MonMMO.cfg", Run = (log, prog) => Client.SyncClasspath(app, log) });
+            }
+            if (rowLauncher.Checked && rowLauncher.Enabled)
+            {
+                bool shortcut = rowShortcut.Checked;
+                steps.Add(new Step
+                {
+                    Name = install ? "Installing the Dark Glass Launcher" : "Removing the Dark Glass Launcher",
+                    Run = (log, prog) => { if (install) Launcher.Install(shortcut, log); else Launcher.Remove(log); }
+                });
+            }
+            return steps;
+        }
+
+        private List<Step> ModSteps()
+        {
+            List<Step> steps = new List<Step>();
+            string app = AppDir;
+            if (app == null) return steps;
+            string gameRoot = Client.GameRoot(app);
+            bool install = rModInstall.Checked;
+            foreach (OptionRow row in modRows.Where(r => r.Checked && r.Enabled))
+            {
+                ModPackage pkg = (ModPackage)row.Tag2;
+                steps.Add(new Step
+                {
+                    Name = (install ? "Installing " : "Uninstalling ") + pkg.DisplayName,
+                    Run = (log, prog) => { if (install) Mods.Install(gameRoot, pkg, log, prog); else Mods.Uninstall(gameRoot, pkg, log); }
+                });
+            }
+            return steps;
+        }
+
+        private void Log(string msg)
+        {
+            if (InvokeRequired) { BeginInvoke(new Action<string>(Log), msg); return; }
+            txtLog.AppendText("[" + DateTime.Now.ToString("HH:mm:ss") + "] " + msg + Environment.NewLine);
+        }
+
+        private void Ui(Action a)
+        {
+            if (InvokeRequired) BeginInvoke(a); else a();
+        }
+
+        private void Run(List<Step> steps)
+        {
+            running = true;
+            txtLog.Clear();
+            bar.Value = 0;
+            bar.Failed = false;
+            lblTitle.Text = cameFrom == Page.Mods ? "Working on your mods" : "Patching MonMMO";
+            lblSub.Text = "Keep the game and launcher closed until this finishes.";
+            ShowPage(Page.Progress);
+            btnBack.Enabled = false;
+            btnNext.Enabled = false;
+
+            Thread t = new Thread(() =>
+            {
+                int failed = 0;
+                for (int i = 0; i < steps.Count; i++)
+                {
+                    Step s = steps[i];
+                    int baseP = i * 100 / steps.Count, span = 100 / steps.Count;
+                    Ui(() => { lblStep.Text = s.Name + "..."; bar.Value = baseP; });
+                    Log(s.Name + "...");
+                    try
+                    {
+                        s.Run(Log, pct => Ui(() => bar.Value = baseP + span * pct / 100));
+                    }
+                    catch (Exception ex)
+                    {
+                        failed++;
+                        Log("ERROR: " + ex.Message);
+                    }
+                }
+                Ui(() =>
+                {
+                    running = false;
+                    bar.Value = 100;
+                    bar.Failed = failed > 0;
+                    lblTitle.Text = failed == 0 ? "All done" : "Finished with problems";
+                    lblSub.Text = failed == 0
+                        ? "Everything you picked is in place. Originals are backed up."
+                        : failed + " step(s) failed and were left unchanged. See the log below.";
+                    lblStep.Text = failed == 0 ? "Done." : "Done, with errors.";
+                    lblStep.ForeColor = failed == 0 ? Theme.Ok : Theme.Bad;
+                    btnBack.Enabled = true;
+                    btnNext.Enabled = true;
+                    btnExtra.Visible = true;
+                    btnExtra.Text = Launcher.Installed ? "Open Launcher" : "Launch MonMMO";
+                    btnExtra.Enabled = Launcher.Found || Client.FindExe(AppDir) != null;
+                    Log(failed == 0 ? "Finished." : "Finished with " + failed + " error(s).");
+                    Invalidate(true);
+                });
+            }) { IsBackground = true };
+            t.Start();
+        }
+
+        private void LaunchGame()
+        {
+            if (Launcher.Found) { Launcher.Start(); return; }
+            string exe = Client.FindExe(AppDir);
+            if (exe != null) Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = Path.GetDirectoryName(exe) });
+        }
+
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if (running) e.Cancel = true;
+            base.OnFormClosing(e);
+        }
+
+        // ---------------- preview screenshots (used by the build to check the look)
+
+        internal void Preview(string pageName, bool restore)
+        {
+            Page target = pageName == "client" ? Page.Client : pageName == "mods" ? Page.Mods : pageName == "progress" ? Page.Progress : Page.Welcome;
+            if (target == Page.Progress)
+            {
+                cameFrom = Page.Client;
+                ShowPage(Page.Progress);
+                lblTitle.Text = "All done";
+                lblSub.Text = "Everything you picked is in place. Originals are backed up.";
+                lblStep.Text = "Done.";
+                lblStep.ForeColor = Theme.Ok;
+                bar.Value = 100;
+                btnExtra.Visible = true;
+                btnExtra.Text = "Open Launcher";
+                foreach (string l in new[] { "Installing Dark Glass HUD...", "Copied MonMMO-DarkGlass-Patch.jar (690 KB).", "Installing HD Minimap...",
+                    "Copied MonMMO-DarkGlass-Minimap1.jar (22710 KB).", "Copied MonMMO-DarkGlass-Minimap2.jar (22220 KB).", "Updating MonMMO.cfg...",
+                    "MonMMO.cfg now loads 4 Dark Glass jar(s).", "Installing the Dark Glass Launcher...",
+                    "Installed monmmo-launcher-darkglass.exe (26 MB) beside the original launcher, which is left untouched.", "Finished." })
+                    Log(l);
+                return;
+            }
+            ShowPage(target);
+            if (restore && target == Page.Client) rClientRestore.Checked = true;
+            if (restore && target == Page.Mods) rModUninstall.Checked = true;
+        }
+
+        // ---------------- entry
 
         [STAThread]
         public static int Main(string[] args)
         {
-            string mode = null;
-            string dirArg = null;
+            string mode = null, dirArg = null, shotPage = null, shotOut = null, modDir = null;
+            bool shotRestore = false;
             for (int i = 0; i < args.Length; i++)
             {
                 if (args[i] == "--install") mode = "install";
                 else if (args[i] == "--restore") mode = "restore";
                 else if (args[i] == "--dir" && i + 1 < args.Length) dirArg = args[++i];
+                else if (args[i] == "--shot" && i + 2 < args.Length) { shotPage = args[++i]; shotOut = args[++i]; }
+                else if (args[i] == "--shot-restore") shotRestore = true;
+                else if ((args[i] == "--mod-install" || args[i] == "--mod-uninstall") && i + 1 < args.Length) { mode = args[i]; modDir = args[++i]; }
+                else if (args[i] == "--launcher-install" || args[i] == "--launcher-remove") mode = args[i];
             }
+
+            if (mode == "--launcher-install") { Launcher.Install(false, Console.WriteLine); return 0; }
+            if (mode == "--launcher-remove") { Launcher.Remove(Console.WriteLine); return 0; }
 
             if (mode != null)
             {
-                string target = dirArg ?? DetectInstallDir();
-                string appDir = ResolveAppDir(target);
+                string target = dirArg ?? Client.DetectInstallDir();
+                string appDir = Client.ResolveAppDir(target);
                 if (appDir == null)
                 {
                     Console.Error.WriteLine("MonMMO.cfg not found in: " + (target ?? "<none>"));
                     return 1;
                 }
-                if (mode == "install")
+                if (modDir != null)
                 {
-                    InstallPatch(appDir, Console.WriteLine);
+                    List<ModPackage> found = Mods.Scan(new[] { modDir }, Console.Error.WriteLine);
+                    if (found.Count == 0) { Console.Error.WriteLine("No mod package (*-manifest.json + .zip) in " + modDir); return 1; }
+                    int errors = 0;
+                    foreach (ModPackage p in found)
+                    {
+                        try
+                        {
+                            if (mode == "--mod-install") Mods.Install(Client.GameRoot(appDir), p, Console.WriteLine, pct => { });
+                            else Mods.Uninstall(Client.GameRoot(appDir), p, Console.WriteLine);
+                        }
+                        catch (Exception ex) { Console.Error.WriteLine("ERROR: " + ex.Message); errors++; }
+                    }
+                    return errors == 0 ? 0 : 1;
                 }
-                else
+                foreach (ClientPart part in Client.Parts)
                 {
-                    RestoreOriginal(appDir, Console.WriteLine);
+                    if (mode == "restore") Client.Remove(appDir, part, Console.WriteLine);
+                    else if (Client.HasPayload(part)) Client.Install(appDir, part, Console.WriteLine);
                 }
+                Client.SyncClasspath(appDir, Console.WriteLine);
                 return 0;
             }
 
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new PatcherForm(dirArg));
+            WizardForm form = new WizardForm(dirArg);
+            if (shotPage != null)
+            {
+                form.Shown += (s, e) =>
+                {
+                    form.Preview(shotPage, shotRestore);
+                    System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 1500 };
+                    timer.Tick += (s2, e2) =>
+                    {
+                        timer.Stop();
+                        using (Bitmap bmp = new Bitmap(form.ClientSize.Width, form.ClientSize.Height))
+                        {
+                            using (Graphics g = Graphics.FromImage(bmp))
+                            {
+                                g.CopyFromScreen(form.PointToScreen(Point.Empty), Point.Empty, form.ClientSize);
+                            }
+                            bmp.Save(shotOut, System.Drawing.Imaging.ImageFormat.Png);
+                        }
+                        form.Close();
+                    };
+                    timer.Start();
+                };
+            }
+            Application.Run(form);
             return 0;
         }
     }
