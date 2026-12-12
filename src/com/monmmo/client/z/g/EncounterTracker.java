@@ -104,6 +104,10 @@ public final class EncounterTracker {
     private static final int ACT_PIN_SPECIES = 9;
     private static final int ACT_RESET = 10;
     private static final int ACT_HISTORY_FILTER = 11;
+    private static final int ACT_TEXT_CLOSE = 12;
+    private static final int ACT_TEXT_DIALOGUE = 13;
+    private static final int ACT_TEXT_BATTLE = 14;
+    private static final int ACT_TEXT_ALL = 15;
 
     private static boolean loaded;
     private static Preferences prefs;
@@ -135,10 +139,24 @@ public final class EncounterTracker {
 
     private static volatile com.monmmo.client.z.l.a windowBounds;
     private static volatile com.monmmo.client.z.l.a pinStripBounds;
+    private static volatile com.monmmo.client.z.l.a textMenuBounds;
+    private static volatile boolean textMenuOpen;
     private static volatile com.monmmo.client.z.l.a battleToggleBounds;
     private static volatile boolean battleHudExpanded;
     private static volatile boolean wasBattleActive;
 
+    private static volatile boolean aaHfLookedUp;
+    private static volatile Field aaHfField;
+    private static volatile Field coLField;
+    private static volatile Class<?> coPageClass;
+    private static volatile java.lang.reflect.Method coPageEMethod;
+    private static volatile java.lang.reflect.Method coPageGMethod;
+    private static volatile java.lang.reflect.Method coPageHMethod;
+    private static volatile java.lang.reflect.Method coPageAMethod;
+    private static volatile java.lang.reflect.Method coPageDMethod;
+    private static volatile java.lang.reflect.Method coPageSetWMethod;
+    private static volatile java.lang.reflect.Method coDLenMethod;
+    private static volatile java.lang.reflect.Method coAdvanceMethod;
     private static volatile boolean aaBsLookedUp;
     private static volatile Field aaBsField;
     private static ao lastBattleAo;
@@ -158,6 +176,18 @@ public final class EncounterTracker {
             HudLayout.hide("tracker");
             windowBounds = null;
             hitActions.clear();
+        }
+    }
+
+    public static boolean isTextMenuOpen() {
+        return textMenuOpen;
+    }
+
+    public static void toggleTextMenu() {
+        textMenuOpen = !textMenuOpen;
+        if (!textMenuOpen) {
+            HudLayout.hide("text-menu");
+            textMenuBounds = null;
         }
     }
 
@@ -234,6 +264,7 @@ public final class EncounterTracker {
 
     /** Polls active wild battle state once per frame; deduplicates per battle & enemy unit ID. */
     public static void pollActiveBattle() {
+        pollInstantStrings();
         try {
             ApplicationListener app = Gdx.app != null ? Gdx.app.getApplicationListener() : null;
             if (!(app instanceof com.monmmo.client.aa)) {
@@ -307,6 +338,71 @@ public final class EncounterTracker {
         }
     }
 
+    private static void pollInstantStrings() {
+        if (!HudLayout.isInstantDialogue()) {
+            return;
+        }
+        try {
+            ApplicationListener app = Gdx.app != null ? Gdx.app.getApplicationListener() : null;
+            if (!(app instanceof com.monmmo.client.aa)) {
+                return;
+            }
+            if (!aaHfLookedUp) {
+                aaHfLookedUp = true;
+                try {
+                    Field f = com.monmmo.client.aa.class.getDeclaredField("hF");
+                    f.setAccessible(true);
+                    aaHfField = f;
+                    Field lf = com.monmmo.client.z.co.class.getDeclaredField("l");
+                    lf.setAccessible(true);
+                    coLField = lf;
+                    coAdvanceMethod = com.monmmo.client.z.co.class.getMethod("a", com.monmmo.d.a.class);
+                } catch (Throwable ignored) {
+                }
+            }
+            if (aaHfField == null || coLField == null || coAdvanceMethod == null) {
+                return;
+            }
+            Object dlg = aaHfField.get(app);
+            if (dlg == null) {
+                return;
+            }
+            Object page = coLField.get(dlg);
+            if (page == null) {
+                return;
+            }
+            Class<?> pCls = page.getClass();
+            if (coPageClass != pCls) {
+                coPageClass = pCls;
+                coPageEMethod = pCls.getMethod("E");
+                coPageGMethod = pCls.getMethod("G");
+                coPageHMethod = pCls.getMethod("h");
+                coPageAMethod = pCls.getMethod("A");
+                coPageDMethod = pCls.getMethod("D");
+                coPageSetWMethod = pCls.getMethod("a", float.class);
+            }
+            boolean finished = Boolean.TRUE.equals(coPageEMethod.invoke(page));
+            if (!finished) {
+                Object dObj = coPageDMethod.invoke(page);
+                if (dObj != null) {
+                    if (coDLenMethod == null) {
+                        coDLenMethod = dObj.getClass().getMethod("c");
+                    }
+                    int len = ((Number)coDLenMethod.invoke(dObj)).intValue();
+                    coPageSetWMethod.invoke(page, (float)len);
+                    finished = Boolean.TRUE.equals(coPageEMethod.invoke(page));
+                }
+            }
+            boolean hasChoices = Boolean.TRUE.equals(coPageGMethod.invoke(page));
+            boolean hasExtra = Boolean.TRUE.equals(coPageHMethod.invoke(page));
+            boolean answered = Boolean.TRUE.equals(coPageAMethod.invoke(page));
+            if (finished && !hasChoices && !hasExtra && !answered) {
+                coAdvanceMethod.invoke(dlg, com.monmmo.d.a.e);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
     /** Records a wild encounter (also callable from tests). */
     public static void recordEncounter(int speciesId, String speciesName, int level, boolean shiny, String mapName) {
         ensureLoaded();
@@ -345,8 +441,10 @@ public final class EncounterTracker {
     public static void clearHudBounds() {
         HudLayout.hide("tracker");
         HudLayout.hide("tracker-pin");
+        HudLayout.hide("text-menu");
         windowBounds = null;
         pinStripBounds = null;
+        textMenuBounds = null;
         hitActions.clear();
     }
 
@@ -408,6 +506,64 @@ public final class EncounterTracker {
             pinStripBounds = null;
             HudLayout.hide("tracker-pin");
         }
+
+        if (textMenuOpen) {
+            renderTextMenu(l2, fontScale, viewportW, viewportH, pointerX, pointerY);
+        } else {
+            textMenuBounds = null;
+            HudLayout.hide("text-menu");
+        }
+    }
+
+    private static void renderTextMenu(l l2, float fontScale, float viewportW, float viewportH, float pointerX, float pointerY) {
+        float tScale = HudLayout.getScale("text-menu");
+        float baseScale = RangesKt.coerceIn(fontScale * 0.88f * tScale, 0.58f, 1.45f);
+        float smallScale = baseScale * 0.86f;
+        float pad = 10.0f * tScale;
+        float rowH = 26.0f * tScale;
+        float hdrH = 22.0f * tScale;
+        float gap = 5.0f * tScale;
+
+        float winW = RangesKt.coerceIn(272.0f * tScale, 210.0f, Math.max(220.0f, viewportW - 28.0f));
+        float winH = pad * 2.0f + hdrH + gap + rowH * 3.0f + gap * 2.0f + 4.0f * tScale;
+        float defX = Math.max(14.0f, viewportW - winW - 14.0f);
+        float defY = Math.max(72.0f, viewportH * 0.5f - winH * 0.5f);
+        com.monmmo.client.z.l.a rect = HudLayout.placeScalable("text-menu", new com.monmmo.client.z.l.a(defX, defY, winW, winH), viewportW, viewportH);
+        textMenuBounds = rect;
+
+        boolean hovered = pointerX >= 0.0f && rect.a(pointerX, pointerY);
+        l2.a(PANEL_FILL, hovered ? PANEL_BORDER_ACTIVE : PANEL_BORDER, rect.a(), rect.b(), rect.c(), rect.d(), 11.0f, 1.25f);
+
+        float ix = rect.a() + pad;
+        float iw = rect.c() - pad * 2.0f;
+        float curTop = rect.e() - pad;
+
+        com.monmmo.client.z.l.a hdrR = new com.monmmo.client.z.l.a(ix, curTop - hdrH, iw, hdrH);
+        l2.a(TEXT_BRIGHT, "INSTANT STRINGS", ix + 2.0f, dj.a.a(l2, hdrR, baseScale), baseScale);
+        float closeS = 18.0f * tScale;
+        drawPill(l2, new com.monmmo.client.z.l.a(ix + iw - closeS, curTop - hdrH + (hdrH - closeS) * 0.5f, closeS, closeS), "X", smallScale, pointerX, pointerY, false, false, ACT_TEXT_CLOSE, 0);
+        curTop -= hdrH + gap;
+
+        boolean dlgOn = HudLayout.isInstantDialogue();
+        boolean batOn = HudLayout.isInstantBattleText();
+        boolean allOn = dlgOn && batOn;
+
+        drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "NPC Dialogue (Skip)", dlgOn, smallScale, pointerX, pointerY, ACT_TEXT_DIALOGUE);
+        curTop -= rowH + gap;
+        drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "Battle Text (Instant)", batOn, smallScale, pointerX, pointerY, ACT_TEXT_BATTLE);
+        curTop -= rowH + gap;
+        drawPill(l2, new com.monmmo.client.z.l.a(ix, curTop - rowH, iw, rowH), allOn ? "Disable All Instant Text" : "Enable All Instant Text", smallScale, pointerX, pointerY, allOn, false, ACT_TEXT_ALL, 0);
+
+        HudLayout.drawControls(l2, "text-menu");
+    }
+
+    private static void drawTextMenuRow(l l2, float x, float y, float w, float h, String label, boolean on, float textScale, float px, float py, int action) {
+        com.monmmo.client.z.l.a r = new com.monmmo.client.z.l.a(x, y, w, h);
+        l2.a(CARD_FILL, CARD_BORDER, x, y, w, h, 7.0f, 0.9f);
+        l2.a(TEXT_BRIGHT, label, x + 8.0f, dj.a.a(l2, r, textScale), textScale);
+        float btnW = Math.max(40.0f, l2.a("OFF", textScale) + 18.0f);
+        com.monmmo.client.z.l.a btnR = new com.monmmo.client.z.l.a(x + w - btnW - 4.0f, y + 3.0f, btnW, h - 6.0f);
+        drawPill(l2, btnR, on ? "ON" : "OFF", textScale, px, py, on, false, action, 0);
     }
 
     private static void renderTrackerWindow(l l2, float fontScale, float viewportW, float viewportH, float pointerX, float pointerY) {
@@ -746,6 +902,20 @@ public final class EncounterTracker {
             }
             return true;
         }
+        com.monmmo.client.z.l.a tm = textMenuBounds;
+        if (tm != null && tm.a(uiX, uiY)) {
+            if (button != 0) {
+                return true;
+            }
+            for (int i = hitActions.size() - 1; i >= 0; i--) {
+                HitAction h = hitActions.get(i);
+                if (h.rect.a(uiX, uiY)) {
+                    executeAction(h.action, h.arg);
+                    return true;
+                }
+            }
+            return true;
+        }
         com.monmmo.client.z.l.a win = windowBounds;
         if (win != null && win.a(uiX, uiY)) {
             if (button != 0) {
@@ -838,6 +1008,21 @@ public final class EncounterTracker {
             case ACT_HISTORY_FILTER:
                 historyShiniesOnly = !historyShiniesOnly;
                 historyScroll = 0;
+                break;
+            case ACT_TEXT_CLOSE:
+                textMenuOpen = false;
+                HudLayout.hide("text-menu");
+                textMenuBounds = null;
+                break;
+            case ACT_TEXT_DIALOGUE:
+                HudLayout.setInstantDialogue(!HudLayout.isInstantDialogue());
+                break;
+            case ACT_TEXT_BATTLE:
+                HudLayout.setInstantBattleText(!HudLayout.isInstantBattleText());
+                break;
+            case ACT_TEXT_ALL:
+                boolean targetState = !(HudLayout.isInstantDialogue() && HudLayout.isInstantBattleText());
+                HudLayout.setInstantStrings(targetState);
                 break;
             default:
                 break;

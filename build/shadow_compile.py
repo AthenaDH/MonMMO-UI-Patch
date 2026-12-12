@@ -62,6 +62,7 @@ MODIFIED_REL = [
     "com/monmmo/client/z/h/m.java",
     "com/monmmo/client/z/g/bi.java",
     "com/monmmo/client/z/g/EncounterTracker.java",
+    "com/monmmo/client/z/b/al.java",
 ]
 
 
