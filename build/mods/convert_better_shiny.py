@@ -229,6 +229,13 @@ def main() -> None:
                    "from the user's own 'Better Shiny Mod + aura' (zDaarkraai).",
         "baseSha256": hashlib.sha256(idx_bytes).hexdigest(),
     }
+    # The patcher merges these per-species fields into whatever index.json the game has
+    # (a re-bake changes the file's bytes but not the species), instead of replacing it.
+    index_patch = {"comment": "shinyAnim records to merge into ui/battle/species/index.json",
+                   "shinyAuraMod": index["shinyAuraMod"]}
+    for table in ("sprites", "femaleSprites"):
+        index_patch[table] = {d: r["shinyAnim"] for d, r in index.get(table, {}).items() if "shinyAnim" in r}
+    (out / "better-shiny-index-patch.json").write_text(json.dumps(index_patch, indent=1), encoding="utf-8")
     species_out.mkdir(parents=True, exist_ok=True)
     (species_out / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False), encoding="utf-8")
 
@@ -274,6 +281,7 @@ def main() -> None:
     files.append("ui/battle/species/index.json")
     (out / "better-shiny-manifest.json").write_text(json.dumps({
         "mod": Path(a.mod).name, "backupDir": "baked.before-shiny", "indexBaseSha256": hashlib.sha256(idx_bytes).hexdigest(),
+        "indexPatch": "better-shiny-index-patch.json",
         "battleAnims": added, "followerSheets": len(fol_files), "files": files}, indent=1), encoding="utf-8")
     print(f"battle anims: {added}, follower sheets: {len(fol_files)}, files: {len(files)}")
 

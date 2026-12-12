@@ -876,6 +876,22 @@ namespace MonMMOPatcher
         public string ModName;
         public string BackupDir;
         public string IndexSha;
+        /// <summary>Optional file beside the manifest with per-species fields to merge into the game's
+        /// battle sprite index, so the mod works on any bake of the same game instead of one exact file.</summary>
+        public string IndexPatch;
+
+        public string ReadText(string fileName)
+        {
+            if (BuiltIn)
+            {
+                using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(Embedded + fileName))
+                {
+                    if (s == null) throw new FileNotFoundException("Missing built-in " + Embedded + fileName);
+                    using (StreamReader r = new StreamReader(s, Encoding.UTF8)) return r.ReadToEnd();
+                }
+            }
+            return File.ReadAllText(Path.Combine(Dir, fileName), Encoding.UTF8);
+        }
         public List<string> Files = new List<string>();
         public string[] Zips;
         /// <summary>Resource prefix ("mods/hd-items/") when the package is built into the exe.</summary>
@@ -942,6 +958,9 @@ namespace MonMMOPatcher
             p.ModName = m.ContainsKey("mod") ? Convert.ToString(m["mod"]) : Path.GetFileName(manifestPath);
             p.BackupDir = Convert.ToString(m["backupDir"]);
             p.IndexSha = m.ContainsKey("indexBaseSha256") ? Convert.ToString(m["indexBaseSha256"]) : null;
+            p.IndexPatch = m.ContainsKey("indexPatch") ? Convert.ToString(m["indexPatch"]) : null;
+            if (p.IndexPatch != null && (p.IndexPatch.Contains("/") || p.IndexPatch.Contains("\\") || p.IndexPatch.Contains("..")))
+                throw new InvalidDataException("Bad indexPatch in " + manifestPath);
             foreach (object f in (IEnumerable)m["files"]) p.Files.Add(Convert.ToString(f));
             if (string.IsNullOrEmpty(p.BackupDir) || p.BackupDir.Contains("..") || Path.IsPathRooted(p.BackupDir))
                 throw new InvalidDataException("Bad backupDir in " + manifestPath);
@@ -1100,7 +1119,13 @@ namespace MonMMOPatcher
             string index = Path.Combine(baked, "ui", "battle", "species", "index.json");
             if (!File.Exists(index)) throw new InvalidOperationException("MonMMO game data not found at " + baked);
 
-            if (!string.IsNullOrEmpty(p.IndexSha))
+            const string IndexRel = "ui/battle/species/index.json";
+            string mergedIndex = null;
+            if (p.IndexPatch != null)
+            {
+                mergedIndex = MergeIndex(p, File.ReadAllText(index, Encoding.UTF8), log);
+            }
+            else if (!string.IsNullOrEmpty(p.IndexSha))
             {
                 string indexBak = Path.Combine(bak, "ui", "battle", "species", "index.json");
                 bool already = File.Exists(indexBak) && Sha256(indexBak) == p.IndexSha;
@@ -1136,6 +1161,7 @@ namespace MonMMOPatcher
                     i++;
                     if (i % 50 == 0) progress(i * 100 / p.Files.Count);
                     ZipArchiveEntry entry;
+                    if (mergedIndex != null && string.Equals(rel, IndexRel, StringComparison.OrdinalIgnoreCase)) continue;
                     if (!entries.TryGetValue(rel, out entry)) continue;
                     if (rel.Contains("..")) continue;
                     string dst = Path.Combine(baked, Rel(rel));
@@ -1163,8 +1189,60 @@ namespace MonMMOPatcher
                 foreach (ZipArchive za in zips) za.Dispose();
                 File.WriteAllLines(Path.Combine(bak, "added.txt"), added.ToArray());
             }
+            if (mergedIndex != null)
+            {
+                string b = Path.Combine(bak, Rel(IndexRel));
+                if (!File.Exists(b))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(b));
+                    File.Copy(index, b);
+                    backedUp++;
+                }
+                File.WriteAllText(index, mergedIndex, new UTF8Encoding(false));
+                n++;
+            }
             progress(100);
             log(p.DisplayName + ": installed " + n + " files, " + backedUp + " originals backed up to " + p.BackupDir + ".");
+        }
+
+        /// <summary>
+        /// Adds the package's per-species fields (e.g. shinyAnim) to the game's current sprite index. Only
+        /// species that exist, are marked shiny and have an idle anim get them. If too few match, this is a
+        /// different game version and nothing is changed.
+        /// </summary>
+        private static string MergeIndex(ModPackage p, string currentJson, Action<string> log)
+        {
+            JavaScriptSerializer js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 512 };
+            Dictionary<string, object> cur = js.Deserialize<Dictionary<string, object>>(currentJson);
+            Dictionary<string, object> patch = js.Deserialize<Dictionary<string, object>>(p.ReadText(p.IndexPatch));
+            int total = 0, applied = 0;
+            foreach (string table in new[] { "sprites", "femaleSprites" })
+            {
+                object po;
+                if (!patch.TryGetValue(table, out po)) continue;
+                Dictionary<string, object> ptable = (Dictionary<string, object>)po;
+                total += ptable.Count;
+                object co;
+                Dictionary<string, object> ctable = cur.TryGetValue(table, out co) ? co as Dictionary<string, object> : null;
+                if (ctable == null) continue;
+                foreach (KeyValuePair<string, object> kv in ptable)
+                {
+                    object ro;
+                    Dictionary<string, object> rec = ctable.TryGetValue(kv.Key, out ro) ? ro as Dictionary<string, object> : null;
+                    if (rec == null || !rec.ContainsKey("anim")) continue;
+                    rec["shinyAnim"] = kv.Value;
+                    applied++;
+                }
+            }
+            if (total == 0 || applied * 10 < total * 9)
+            {
+                throw new InvalidOperationException(p.DisplayName + ": only " + applied + " of " + total + " species in this game's sprite index match the mod, " +
+                    "so this looks like a different game version. Nothing was changed. Convert the .mod again for this version.");
+            }
+            object marker;
+            if (patch.TryGetValue("shinyAuraMod", out marker) && marker != null) cur["shinyAuraMod"] = marker;
+            log(p.DisplayName + ": added shiny animations to " + applied + " of " + total + " species in the game's sprite index.");
+            return js.Serialize(cur);
         }
 
         public static void Uninstall(string gameRoot, ModPackage p, Action<string> log)
