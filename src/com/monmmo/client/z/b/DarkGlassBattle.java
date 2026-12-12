@@ -23,11 +23,14 @@ public final class DarkGlassBattle {
     private static Method theirs;       // ao.v()
     private static Method wild;         // ao.p()
     private static Method duel;         // ao.t()
+    private static Method active;       // ao$e.l() : ab.ao$d (the mon on the field)
+    private static Method toNext;       // x.j(ab.ao$d) : int  (exp still needed for the next level)
 
     /** Offscreen render harness only: stand-ins for a live battle. */
     public static List fakeOurs;
     public static List fakeTheirs;
     public static int fakeTurn;
+    public static int fakeToNext = -1;
 
     private DarkGlassBattle() {
     }
@@ -63,6 +66,9 @@ public final class DarkGlassBattle {
                 theirs = ao.getMethod("v");
                 wild = ao.getMethod("p");
                 duel = ao.getMethod("t");
+                active = side.getMethod("l");
+                toNext = xc.getDeclaredMethod("j", Class.forName(PKG + ".ab.ao$d"));
+                toNext.setAccessible(true);
             }
             return x;
         } catch (Throwable t) {
@@ -85,6 +91,25 @@ public final class DarkGlassBattle {
             return battleField.get(x) == null ? 0 : turnField.getInt(x);
         } catch (Throwable t) {
             return 0;
+        }
+    }
+
+    /** Exp our active mon still needs for its next level, or -1 if unknown. */
+    public static int expToNext() {
+        if (fakeToNext >= 0) {
+            return fakeToNext;
+        }
+        Object x = screen();
+        if (x == null) {
+            return -1;
+        }
+        try {
+            Object ao = battleField.get(x);
+            Object side = ao == null ? null : ours.invoke(ao);
+            Object mon = side == null ? null : active.invoke(side);
+            return mon == null ? -1 : ((Number)toNext.invoke(x, mon)).intValue();
+        } catch (Throwable t) {
+            return -1;
         }
     }
 

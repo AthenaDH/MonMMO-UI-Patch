@@ -203,6 +203,7 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
             dgb.getField("fakeOurs").set(null, Arrays.asList(0, 1, 0, 2, 3, 3));
             dgb.getField("fakeTheirs").set(null, Arrays.asList(0));
             dgb.getField("fakeTurn").set(null, 3);
+            dgb.getField("fakeToNext").set(null, 1234);
             call(cw, cwT, "a", win, 2.0f);
             float s = (Float) call(cw, cwT, "b");
             // enemy + self boxes

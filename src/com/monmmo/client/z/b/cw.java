@@ -1873,7 +1873,17 @@ public final class cw {
             float xw = this.a(xt, sub, xCap) + 5.0f * s;
             Color cyan = this.dgColor("bar.xp.fill", "3FC7F5");
             this.dgText(xt, a5.a(), xy + xh / 2.0f + xCap / 2.0f, sub, cyan, 0.0f, 0, xCap);
-            this.dgBar(new com.monmmo.client.z.l.a(a5.a() + xw, (float)MathKt.roundToInt((float)xy), a5.c() - xw - numW, xh), xp != null ? xp.floatValue() : 0.0f, cyan);
+            int need = DarkGlassBattle.expToNext();
+            if (need > 0 && this.d.a("darkglass.exp.toNext", 1.0f) > 0.0f) {
+                // "1,234 to Lv. 34" in the numbers column
+                String nt = String.format(java.util.Locale.ROOT, "%,d", need) + " to Lv. " + (level + 1);
+                float nCap = 6.5f * s;
+                float nw = Math.max(numW, this.a(nt, sub, nCap) + 8.0f * s);
+                this.dgText(nt, a5.f(), xy + xh / 2.0f + nCap / 2.0f, sub, this.dgColor("darkglass.ink.dim", "B8BEDA"), 0.0f, 2, nCap);
+                this.dgBar(new com.monmmo.client.z.l.a(a5.a() + xw, (float)MathKt.roundToInt((float)xy), RangesKt.coerceAtLeast((float)(a5.c() - xw - nw), (float)8.0f), xh), xp != null ? xp.floatValue() : 0.0f, cyan);
+            } else {
+                this.dgBar(new com.monmmo.client.z.l.a(a5.a() + xw, (float)MathKt.roundToInt((float)xy), a5.c() - xw - numW, xh), xp != null ? xp.floatValue() : 0.0f, cyan);
+            }
         }
         if (rowH > 0.0f) {
             this.dgParty(party, a5.a(), plate.b() + padY, ball);
