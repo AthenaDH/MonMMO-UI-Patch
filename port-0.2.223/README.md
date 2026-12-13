@@ -10,6 +10,7 @@ MonMMO 0.2.223 reshuffled the obfuscated class and member names, and the 0.2.222
    - 0.2.223 reports positions in surface (world) tiles. The player position and live markers go through `MinimapOrigin`, which takes the map's origin from `maps.tsv`.
    - Other players now spawn with sprite sheet/id -1. The player check accepts that as well as 0.
 5. `make_maps_origin.py` writes `maps.tsv` with the origin columns.
+   `johto_encounters.py` then adds Johto's grass and surf tables to `encounters.tsv` and fills in the Wild/Surf tag in `maps.tsv`. It reads a DSPRE extraction of Pokémon SoulSilver: MonMMO's Johto map keys are `4/<HGSS header id>/<n>`, and a header's first byte names its encounter file.
 6. The PC/Summary mark hooks are added from `marks223.py` output (`z/g/ag`, `z/g/bu`).
 
 Skip list used for v1.5.0: z/ak, z/bc, z/cv, z/g/ag, z/g/bu, z/g/de, z/bl$a, z/bl$c, z/bl$c$a, z/l, z/g/da, z/b/cw, z/b/cx.
