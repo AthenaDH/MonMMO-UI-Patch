@@ -243,6 +243,7 @@ def bundle_mon_marks(zout: zipfile.ZipFile, client_jar: zipfile.ZipFile) -> int:
 
     ag and bu are taken from the client jar with one call each redirected to MonMarks, which
     must be in the jar too (compile com/monmmo/client/z/g/MonMarks.java with the other classes).
+    bu also calls SummarySprite (com/monmmo/client/z/g/SummarySprite.java) for the animated sprite.
     """
     if not UI_MARKS_DIR.is_dir():
         return 0

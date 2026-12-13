@@ -12,6 +12,10 @@ same 3-byte length, so no offsets move):
 The Summary's alpha icon needs no hook: bu loads ui/alpha-mark.png from the classpath, and the
 patch jar ships its own copy first on the classpath.
 
+bu's sprite (SummarySprite: play the battle animation instead of the still), in bu.a(l, de$a, jd):
+  bu: this.k.invoke(jd, time)                 -> SummarySprite.frame(k, jd, time)  (+ 2 nops)
+      l.a(still, x, y, w, h)                  -> SummarySprite.draw(l, still, x, y, w, h)
+
 usage: python3 -I patch_mon_marks.py <client.jar> <out_dir>   (writes com/monmmo/client/z/g/{ag,bu}.class)
 """
 import struct
@@ -21,6 +25,7 @@ from pathlib import Path
 
 PKG = "com/monmmo/client/z/g/"
 MARKS = PKG + "MonMarks"
+SPRITE = PKG + "SummarySprite"
 
 
 class ClassFile:
@@ -117,6 +122,46 @@ def code_ranges(cf: ClassFile):
     return ranges
 
 
+def method_code(cf: ClassFile, name: str, desc: str):
+    """(start, end) of one method's bytecode in the original class bytes."""
+    d = cf.data
+    off = cf.cp_end + 6
+    n_if = struct.unpack_from(">H", d, off)[0]; off += 2 + 2 * n_if
+
+    def attrs(off):
+        n = struct.unpack_from(">H", d, off)[0]; off += 2
+        code = None
+        for _ in range(n):
+            ni, ln = struct.unpack_from(">HI", d, off)
+            if cf.utf(ni) == "Code":
+                code_len = struct.unpack_from(">I", d, off + 10)[0]
+                code = (off + 14, off + 14 + code_len)
+            off += 6 + ln
+        return off, code
+
+    n_f = struct.unpack_from(">H", d, off)[0]; off += 2
+    for _ in range(n_f):
+        off, _ = attrs(off + 6)
+    found = []
+    n_m = struct.unpack_from(">H", d, off)[0]; off += 2
+    for _ in range(n_m):
+        _, ni, di = struct.unpack_from(">HHH", d, off)
+        off, code = attrs(off + 6)
+        if cf.utf(ni) == name and cf.utf(di) == desc and code:
+            found.append(code)
+    if len(found) != 1:
+        raise SystemExit(f"expected one method {name}{desc}, found {len(found)}")
+    return found[0]
+
+
+def swap_in_range(cf: ClassFile, rng, pattern: bytes, replacement: bytes, what: str):
+    s, e = rng
+    hits = [p for p in range(s, e - len(pattern) + 1) if cf.data[p:p + len(pattern)] == pattern]
+    if len(hits) != 1:
+        raise SystemExit(f"bu: expected exactly one {what}, found {len(hits)}")
+    cf.data[hits[0]:hits[0] + len(pattern)] = replacement
+
+
 def swap_call(cf: ClassFile, old_idx: int, new_idx: int, opcodes=(0xB6, 0xB7)):
     hits = []
     for s, e in code_ranges(cf):
@@ -151,7 +196,22 @@ def patch_bu(data: bytes) -> bytes:
     _, _, _, desc = cf.ref(refs[0])
     new = cf.add_methodref(MARKS, "summaryShiny", "(L" + owner + ";" + desc[1:])
     swap_call(cf, refs[0], new, opcodes=(0xB6,))
+    patch_bu_sprite(cf)
     return cf.build()
+
+
+def patch_bu_sprite(cf: ClassFile):
+    rng = method_code(cf, "a", "(Lcom/monmmo/client/z/l;Lcom/monmmo/client/z/g/de$a;Lcom/monmmo/client/ab/jd;)V")
+    f2 = cf.find_refs("kotlin/jvm/functions/Function2", "invoke", lambda d: d == "(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;")
+    still = cf.find_refs("com/monmmo/client/z/l", "a", lambda d: d == "(Lcom/badlogic/gdx/graphics/Texture;FFFF)V")
+    if len(f2) != 1 or len(still) != 1:
+        raise SystemExit(f"bu: sprite refs Function2.invoke={len(f2)} l.a(Texture)={len(still)}")
+    frame = cf.add_methodref(SPRITE, "frame", "(Lkotlin/jvm/functions/Function2;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;")
+    draw = cf.add_methodref(SPRITE, "draw", "(Lcom/monmmo/client/z/l;Lcom/badlogic/gdx/graphics/Texture;FFFF)V")
+    swap_in_range(cf, rng, b"\xb9" + struct.pack(">H", f2[0]) + b"\x03\x00",
+                  b"\xb8" + struct.pack(">H", frame) + b"\x00\x00", "k.invoke")
+    swap_in_range(cf, rng, b"\xb6" + struct.pack(">H", still[0]),
+                  b"\xb8" + struct.pack(">H", draw), "still draw")
 
 
 def main():
