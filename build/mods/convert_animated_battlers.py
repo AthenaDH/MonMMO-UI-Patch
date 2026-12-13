@@ -256,7 +256,7 @@ def main():
     (species_out / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False), encoding="utf-8")
     files = sorted(str(p.relative_to(out)).replace("\\", "/") for p in species_out.iterdir() if p.is_file())
     (out / "animated-battlers-manifest.json").write_text(json.dumps({
-        "mod": "Animated battlers (Black/White-style GIFs)", "backupDir": "baked.before-animated",
+        "mod": "Moving Battlers (BW-style GIFs)", "backupDir": "baked.before-animated",
         "indexBaseSha256": hashlib.sha256(idx_bytes).hexdigest(),
         "strips": counts, "derivedFronts": d_ok, "derivedShiny": d_shiny,
         "keptOtherModShiny": gaps["keptShiny"], "leftToHd": gaps["hd"], "noGif": gaps["noGif"],
