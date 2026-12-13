@@ -4,13 +4,13 @@ A non-destructive UI/UX overhaul and quality-of-life patch for **MonMMO (client 
 
 > **Quick Install:** Download `MonMMO-Patcher.exe` from the [Latest Release](https://github.com/AthenaDH/MonMMO-UI-Patch/releases/latest), close MonMMO and the launcher, run it and choose *Install / Update*.
 
-Current release: **v1.5.0** for client **0.2.223**. The release notes are on the [Releases page](https://github.com/AthenaDH/MonMMO-UI-Patch/releases).
+Current release: **v1.5.2** for client **0.2.223**. The release notes are on the [Releases page](https://github.com/AthenaDH/MonMMO-UI-Patch/releases).
 
 ### Client 0.2.223
-0.2.223 renamed the client's obfuscated classes, so the 0.2.222 patch stopped the game from starting. v1.5.0 is rebuilt for 0.2.223 (see [`port-0.2.223/`](port-0.2.223/README.md)):
+0.2.223 renamed the client's obfuscated classes, so the 0.2.222 patch stopped the game from starting. v1.5.0 and v1.5.2 are rebuilt for 0.2.223 (see [`port-0.2.223/`](port-0.2.223/README.md)):
 - Everything below works on 0.2.223. The minimap was updated because 0.2.223 reports positions in world tiles and tags other players differently.
 - The hotbar uses 0.2.223's own new glass hotbar.
-- The battle move menu, including the animated Mega Evolution button, uses 0.2.223's new built-in menu for now. The Dark Glass version is ported (`port-0.2.223/src/battle-wip`) and ships once it is tested in battle.
+- v1.5.2 brings the Dark Glass battle screens back (command menu, move list, move details, HP and EXP boxes, on a skin merged onto 0.2.223's), plus a Dark Glass in-battle Summary and a new Pokédex entry screen after a catch. The extra title-screen backgrounds are no longer included.
 - The Dark Glass launcher is built on the official launcher 0.8.85.
 
 ---
@@ -58,7 +58,7 @@ Current release: **v1.5.0** for client **0.2.223**. The release notes are on the
 
 ### 9. The MonMMO Patcher (`build/DarkGlassPatcher.cs`, `build/MovingBattlers.cs`)
 - A step-by-step wizard in the Dark Glass style: **Welcome** (choose *Launcher & Client Patch* or *Install Mods*) → **Options** (Install/Update or Restore, with a checkbox per part and its current status) → **Progress** (log, then *Launch* / *Close*).
-- **Client patch**: one jar, `MonMMO-DarkGlass-Patch.jar`, holds the HUD, battle UI, minimap and title art. It goes first on the `app\MonMMO.cfg` classpath, and the old split jars (`TitleArt`, `Minimap1/2`) are removed. The original cfg is kept as `MonMMO.cfg.bak`; Restore removes only the Dark Glass lines and jars.
+- **Client patch**: one jar, `MonMMO-DarkGlass-Patch.jar`, holds the HUD, battle UI and minimap. It goes first on the `app\MonMMO.cfg` classpath, and the old split jars (`TitleArt`, `Minimap1/2`) are removed. The original cfg is kept as `MonMMO.cfg.bak`; Restore removes only the Dark Glass lines and jars.
 - **Dark Glass Launcher**: installs `monmmo-launcher-darkglass.exe` beside the untouched original in `%LOCALAPPDATA%\MonMMO Launcher` (optional desktop shortcut).
 - **Built-in mods**: **HD items DW** by Verdep, **Better Shiny Mod + aura** by zDaarkraai, and **Moving Battlers** (Black/White-style animated battlers, downloaded from the PokeAPI sprite collection at install time and converted on your PC).
 - **Other mods**: installs converted packages (`*-manifest.json` + `*.zip` from `build/mods`) found in `mods\` next to the exe, `MODS\converted`, or a folder picked in the wizard. No mod art is bundled. Every replaced game file is backed up to the package's `backupDir`; Uninstall puts them back. The old one-off HD Items backup (`item.before-hd`) is taken over automatically.
