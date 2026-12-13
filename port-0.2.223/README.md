@@ -12,9 +12,12 @@ MonMMO 0.2.223 reshuffled the obfuscated class and member names, and the 0.2.222
 5. `make_maps_origin.py` writes `maps.tsv` with the origin columns.
    `johto_encounters.py` then adds Johto's grass and surf tables to `encounters.tsv` and fills in the Wild/Surf tag in `maps.tsv`. It reads a DSPRE extraction of Pokémon SoulSilver: MonMMO's Johto map keys are `4/<HGSS header id>/<n>`, and a header's first byte names its encounter file.
 6. The PC/Summary mark hooks are added from `marks223.py` output (`z/g/ag`, `z/g/bu`).
-7. Every `skins/testmmo/` file that 0.2.223 also ships (skin.properties and the 16 shared PNGs) is dropped from the jar. The 0.2.222 battle skin was made for the Dark Glass battle classes; with 0.2.223's own battle screen it overlapped the command titles, cut off type tags and broke the EXP bar. Dark Glass-only art (`cmd-*`, `glass-plate`, `panel-glass`, status icons and so on) stays for `DarkGlassArt`.
+7. The Dark Glass battle drawer (`src/installed/com/monmmo/client/z/b/dd.java`, `de.java`, `DarkGlassBattle.java`; they used to sit in `src/battle-wip`) is compiled in, and `merge_skin.py` lays the Dark Glass `skins/testmmo/skin.properties` over 0.2.223's: our value wins for every key we set, 0.2.223-only keys (such as `moveInfo.*`) stay, and lines are copied raw so escaped trailing spaces survive.
+8. `w.java` (in-battle Summary) is a new Dark Glass drawer with 0.2.223's entry points. `DarkGlassDex.java` draws the Pokédex entry; `patch_dex.py` replaces the body of 0.2.223's `az.a(l, Area, az$a, Texture, String)` with a call to it.
+9. The title-screen art (`ui/title-art/`) is no longer shipped.
+10. `tools/bh/BattleShot.java` and `UiShot.java` render the battle menus, Summary and Pokédex entry offscreen with the game's Java, for checking without a battle.
 
-Skip list used for v1.5.0: z/ak, z/bc, z/cv, z/g/ag, z/g/bu, z/g/de, z/bl$a, z/bl$c, z/bl$c$a, z/l, z/g/da, z/b/cw, z/b/cx.
+Skip list used for v1.5.0 and v1.5.2: z/ak, z/bc, z/cv, z/g/ag, z/g/bu, z/g/de, z/bl$a, z/bl$c, z/bl$c$a, z/l, z/g/da, z/b/cw, z/b/cx.
 
 ## Checks before installing
 - `audit.py`: every reference resolves in 0.2.223.
@@ -23,6 +26,6 @@ Skip list used for v1.5.0: z/ak, z/bc, z/cv, z/g/ag, z/g/bu, z/g/de, z/bl$a, z/b
 - An in-game run with `ingame.sh <jar> <tag>`. It always uses `--server game.monmmo.com:2106` and signs in as the saved character, so never run it while someone is playing on that account.
 
 ## Not shipped yet
-`src/battle-wip` holds the Dark Glass battle move menu and Mega button port (`z/b/dd`, `z/b/de`, `DarkGlassBattle`). It compiles and loads but has not been tested in a battle, so v1.5.0 uses 0.2.223's own battle menu. 0.2.223 also has its own glass hotbar, which is used instead of ours.
+The Dark Glass battle menu port (`z/b/dd`, `z/b/de`, `DarkGlassBattle`) is installed since v1.5.2; it was checked with offscreen renders of the command menu, move list, move details and HP/EXP boxes. 0.2.223 also has its own glass hotbar, which is used instead of ours.
 
 The scripts expect the decompiled 0.2.222/0.2.223 clients and stubs from the original work folder, and some paths inside them are absolute.
