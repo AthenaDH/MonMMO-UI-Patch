@@ -189,6 +189,9 @@ public final class cc {
             public boolean touchDown(int n, int n2, int n3, int n4) {
                 int n5;
                 List list;
+                if (WindowOcclusion.covers(n, n2)) {
+                    return false;
+                }
                 com.monmmo.client.z.l.a a2 = cc.this.x;
                 float gw = Gdx.graphics != null && Gdx.graphics.getWidth() > 0 ? com.monmmo.client.z.cy.a.e() : (a2 != null ? a2.c() : 1280.0f);
                 float gh = Gdx.graphics != null && Gdx.graphics.getHeight() > 0 ? com.monmmo.client.z.cy.a.d() : (a2 != null ? a2.d() : 720.0f);
@@ -433,7 +436,7 @@ public final class cc {
                 float gh = Gdx.graphics != null && Gdx.graphics.getHeight() > 0 ? (float)Gdx.graphics.getHeight() : (vpRect != null ? vpRect.d() : 720.0f);
                 float vpW = vpRect != null ? vpRect.c() : gw;
                 float vpH = vpRect != null ? vpRect.d() : gh;
-                if (Gdx.input != null) {
+                if (Gdx.input != null && !WindowOcclusion.coversPointer()) {
                     float uiX = (float)Gdx.input.getX() * (vpW / gw);
                     float uiY = (gh - (float)Gdx.input.getY()) * (vpH / gh);
                     if (MinimapWidget.handleScrolled(uiX, uiY, f2)) {
