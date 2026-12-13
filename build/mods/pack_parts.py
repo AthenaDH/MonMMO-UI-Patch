@@ -13,7 +13,9 @@ a = ap.parse_args()
 src, out = Path(a.src), Path(a.out)
 out.mkdir(parents=True, exist_ok=True)
 cap = int(a.mb * 1024 * 1024)
-files = sorted(p for p in src.rglob("*") if p.is_file() and not p.name.endswith("-manifest.json"))
+# the manifest and the index patch sit beside the zips, where the patcher reads them
+SIDECARS = ("-manifest.json", "-index-patch.json")
+files = sorted(p for p in src.rglob("*") if p.is_file() and not (p.parent == src and p.name.endswith(SIDECARS)))
 part, size, z = 0, 0, None
 for p in files:
     sz = p.stat().st_size
@@ -23,8 +25,9 @@ for p in files:
         z = zipfile.ZipFile(out / f"{a.prefix}-{part:02d}.zip", "w", zipfile.ZIP_STORED)
     z.write(p, p.relative_to(src).as_posix()); size += sz
 if z: z.close()
-for m in src.glob("*-manifest.json"):
-    shutil.copy(m, out / m.name)
+for m in src.iterdir():
+    if m.is_file() and m.name.endswith(SIDECARS):
+        shutil.copy(m, out / m.name)
 here = Path(__file__).resolve().parent / "installer"
 for ps in ("install.ps1", "uninstall.ps1"):
     shutil.copy(here / ps, out / ps)

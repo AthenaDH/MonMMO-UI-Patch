@@ -114,7 +114,7 @@ def main():
     if a.mods:
         for manifest in sorted(a.mods.glob("*/*-manifest.json")):
             pkg = manifest.parent
-            for f in [manifest] + sorted(pkg.glob("*.zip")):
+            for f in [manifest] + sorted(pkg.glob("*-index-patch.json")) + sorted(pkg.glob("*.zip")):
                 resources.append((f, f"mods/{pkg.name}/{f.name}"))
             print(f"mod built in: {pkg.name}")
 
