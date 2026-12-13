@@ -244,6 +244,11 @@ public final class BattleVisualSmoke extends ApplicationAdapter {
                     Object r = call(cx, cxT, "b", panel, i, s, cy);
                     call(cw, cwT, "a", r, mv[i][0], mv[i][1], i == 0, true, null, i == 0 ? 900.0f : -1.0f, eff(eff[i]), mv[i][2], null);
                 }
+                if (!Boolean.getBoolean("smoke.noMega")) {
+                    // Mega offered: the animated button sits left of Back and the info panel docks short of it.
+                    Object megaR = call(cx, cxT, "d", call(cx, cxT, "a", win, s, cy, 1.0f), s, cy);
+                    call(cw, cwT, "a", megaR, true, Boolean.getBoolean("smoke.megaArmed"), -1.0f, "");
+                }
                 Object tipAnchor = call(cx, cxT, "c", panel, 0, s, cy);
                 call(cw, cwT, "a", tipAnchor, "Sand Tomb", "ground", "PP: 13 / 15", "physical", Integer.valueOf(35), Integer.valueOf(85), Integer.valueOf(0), "Traps and hurts the foe in quicksand for 4 or 5 turns.");
                 Object panelFull = call(cx, cxT, "a", win, s, cy, 1.0f);

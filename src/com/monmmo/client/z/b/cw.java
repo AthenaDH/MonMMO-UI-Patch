@@ -1083,6 +1083,9 @@ public final class cw {
     public final void a(com.monmmo.client.z.l.a a2, boolean bl2, boolean bl3, float f2, String string) {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
         Intrinsics.checkNotNullParameter((Object)string, (String)"");
+        if (this.dg() && this.dgMega(a2, bl2, bl3, string)) {
+            return;
+        }
         float f3 = this.i;
         this.a(a2, bl3, bl2, f2);
         String string2 = this.a("mega.font", "title");
@@ -1508,7 +1511,7 @@ public final class cw {
     private final void dgInfo(String name, String type, String category, Integer power, Integer accuracy, Integer priority, String desc) {
         float s = this.i;
         com.monmmo.client.z.l.a panel = cx.a.a(this.h, s, this.d, 1.0f);
-        com.monmmo.client.z.l.a r = cx.a.o(panel, s, this.d);
+        com.monmmo.client.z.l.a r = cx.a.o(panel, s, this.d, dgMegaShown());
         if (r.c() < 40.0f * s) {
             return;
         }
@@ -1574,16 +1577,73 @@ public final class cw {
         }
         if (desc != null && !StringsKt.isBlank((CharSequence)desc)) {
             float ly = y - (rowH - rowCap) / 2.0f;
-            for (Object o : this.a(desc, sub, rowCap, x1 - x0)) {
-                if (ly - rowCap < r.b() + padY * 0.5f) break;
-                this.dgText((String)o, x0, ly, sub, dim, x1 - x0, 0, rowCap);
-                ly -= rowCap * 1.5f;
+            // The panel only has room for one line under the stats: shrink a slightly-too-long
+            // description (down to 80%) so it still fits whole before falling back to wrapping.
+            float descCap = rowCap;
+            float descW = this.a(desc, sub, rowCap);
+            if (descW > x1 - x0 && ly - rowCap * 2.5f < r.b() + padY * 0.5f) {
+                descCap = Math.max(rowCap * 0.8f, rowCap * (x1 - x0) * 0.98f / descW);
+            }
+            for (Object o : this.a(desc, sub, descCap, x1 - x0)) {
+                if (ly - descCap < r.b() + padY * 0.5f) break;
+                this.dgText((String)o, x0, ly, sub, dim, x1 - x0, 0, descCap);
+                ly -= descCap * 1.5f;
             }
         }
     }
 
     private final boolean dg() {
         return this.d.a("darkglass.enabled", 0.0f) > 0.0f;
+    }
+
+    // The animated Mega Evolution button: mega-idle loops while it is offered, pressing it
+    // (x.java arms Mega exactly as before) switches to mega-active, restarted from frame 0.
+    private static long dgMegaFrame = -10L;
+    private static boolean dgMegaArmed;
+    private static long dgMegaSince = System.nanoTime();
+
+    /** True while the Mega button was drawn this frame or the last (x.java draws it before the info panel). */
+    private static boolean dgMegaShown() {
+        return com.badlogic.gdx.Gdx.graphics != null && dgMegaFrame >= com.badlogic.gdx.Gdx.graphics.getFrameId() - 1L;
+    }
+
+    private final boolean dgMega(com.monmmo.client.z.l.a r, boolean available, boolean armed, String prefix) {
+        Texture sheet = DarkGlassArt.textureAt("skins/testmmo/" + this.d.a(armed ? "mega.sheet.armed" : "mega.sheet", armed ? "mega-active" : "mega-idle") + ".png");
+        if (sheet == null) {
+            return false;
+        }
+        if (com.badlogic.gdx.Gdx.graphics != null) {
+            dgMegaFrame = com.badlogic.gdx.Gdx.graphics.getFrameId();
+        }
+        long now = System.nanoTime();
+        if (armed != dgMegaArmed) {
+            dgMegaArmed = armed;
+            dgMegaSince = now;
+        }
+        int cols = Math.max(1, (int)this.d.a("mega.cols", 6.0f));
+        int frames = Math.max(1, (int)this.d.a("mega.frames", 30.0f));
+        int rows = (frames + cols - 1) / cols;
+        float frameMs = Math.max(1.0f, this.d.a("mega.frameMs", 100.0f));
+        int frame = available ? (int)((float)((now - dgMegaSince) / 1000000L) / frameMs) % frames : 0;
+        int fw = sheet.getWidth() / cols;
+        int fh = sheet.getHeight() / rows;
+        // keep the art's aspect inside r, centred
+        float w = r.c();
+        float h = w * (float)fh / (float)fw;
+        if (h > r.d()) {
+            h = r.d();
+            w = h * (float)fw / (float)fh;
+        }
+        float x = r.a() + (r.c() - w) / 2.0f;
+        float y = r.b() + (r.d() - h) / 2.0f;
+        this.b.setColor(1.0f, 1.0f, 1.0f, available ? 1.0f : this.d.a("mega.disabledAlpha", 0.4f));
+        this.b.draw(sheet, x, y, w, h, frame % cols * fw, frame / cols * fh, fw, fh, false, false);
+        this.b.setColor(Color.WHITE);
+        if (prefix != null && prefix.trim().length() > 0) {
+            float cap = this.d.a("back.cap", 10.0f) * this.i * 0.8f;
+            this.dgText(prefix.trim(), r.a(), r.b() + cap * 1.2f, this.a("mega.font", "title"), Color.WHITE, r.c(), 0, cap);
+        }
+        return true;
     }
 
     private final Color dgColor(String key, String fallback) {
