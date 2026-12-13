@@ -12,6 +12,7 @@ MonMMO 0.2.223 reshuffled the obfuscated class and member names, and the 0.2.222
 5. `make_maps_origin.py` writes `maps.tsv` with the origin columns.
    `johto_encounters.py` then adds Johto's grass and surf tables to `encounters.tsv` and fills in the Wild/Surf tag in `maps.tsv`. It reads a DSPRE extraction of Pokémon SoulSilver: MonMMO's Johto map keys are `4/<HGSS header id>/<n>`, and a header's first byte names its encounter file.
 6. The PC/Summary mark hooks are added from `marks223.py` output (`z/g/ag`, `z/g/bu`).
+7. Every `skins/testmmo/` file that 0.2.223 also ships (skin.properties and the 16 shared PNGs) is dropped from the jar. The 0.2.222 battle skin was made for the Dark Glass battle classes; with 0.2.223's own battle screen it overlapped the command titles, cut off type tags and broke the EXP bar. Dark Glass-only art (`cmd-*`, `glass-plate`, `panel-glass`, status icons and so on) stays for `DarkGlassArt`.
 
 Skip list used for v1.5.0: z/ak, z/bc, z/cv, z/g/ag, z/g/bu, z/g/de, z/bl$a, z/bl$c, z/bl$c$a, z/l, z/g/da, z/b/cw, z/b/cx.
 
