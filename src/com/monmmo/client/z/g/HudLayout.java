@@ -616,6 +616,9 @@ public final class HudLayout {
                     return false;
                 }
             }
+            if (WindowOcclusion.covers(x, y)) {
+                return false;
+            }
             downRawX = x;
             downRawY = y;
             float ux = x(x);
@@ -653,6 +656,9 @@ public final class HudLayout {
         }
 
         public boolean scrolled(float amountX, float amountY) {
+            if (WindowOcclusion.coversPointer()) {
+                return false;
+            }
             return EncounterTracker.handleScrolled(hoverUiX, hoverUiY, amountY);
         }
     };
