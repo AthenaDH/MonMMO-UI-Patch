@@ -13,6 +13,10 @@ What it writes (under OUT_DIR, mirroring baked/):
     GIFs. A shiny strip that is already there from another mod (Better Shiny's
     aura, src `pokemmo-mod`) is kept. Records whose strips come from the HD
     3D pack (src `hd3d`) are left alone, so that pack keeps priority.
+  * an index patch (animated-battlers-index-patch.json, manifest
+    indexPatchMode "fields") with all four strips per record, for patchers
+    that merge fields into the game's current index; they keep any field whose
+    current src is in the manifest's keepFieldsFrom (Better Shiny, HD pack).
   * dex 650-1025 (no index record; the client "derives" them from
     `<dex>-front.png`): `<dex>-front-anim.json` + `.png` + `-shiny.png`. The
     client reads only a FRONT strip for these (z/b/d.e(int)) and takes the
@@ -207,15 +211,16 @@ def main():
                     continue
                 png = species_out / f"{s}-anim-{TAG}.png"
                 jobs.append((str(g), str(png), pad80))
-                plan.append((table, key, idle, str(png)))
-                if (rec.get(shiny_key) or {}).get("src") in KEEP_SHINY:
-                    gaps["keptShiny"] += 1
-                    continue
+                plan.append((table, key, idle, str(png), False))
+                # the shiny strip is always made: the index patch carries it for
+                # games where no other mod gave one (the patcher keeps theirs)
+                kept = (rec.get(shiny_key) or {}).get("src") in KEEP_SHINY
+                gaps["keptShiny"] += kept
                 gs = gif(side + "shiny/" + fem, dex)
                 if gs:
                     spng = species_out / f"{s}-anim-{TAG}-shiny.png"
                     jobs.append((str(gs), str(spng), pad80))
-                    plan.append((table, key, shiny_key, str(spng)))
+                    plan.append((table, key, shiny_key, str(spng), kept))
 
     derived = []
     missing = set(index.get("missing", []))
@@ -239,11 +244,14 @@ def main():
         dres = list(ex.map(job_derived, derived, chunksize=4))
     by_png = {j[1]: r for j, r in zip(jobs, res)}
     counts = {"anim": 0, "shinyAnim": 0, "backAnim": 0, "backShinyAnim": 0}
-    for table, key, field, png in plan:
+    patch = {"sprites": {}, "femaleSprites": {}}
+    for table, key, field, png, kept in plan:
         strip = by_png.get(png)
         if strip:
-            index[table][key][field] = strip
-            counts[field] += 1
+            patch[table].setdefault(key, {})[field] = strip
+            if not kept:
+                index[table][key][field] = strip
+                counts[field] += 1
     d_ok = sum(1 for r in dres if r is not None)
     d_shiny = sum(1 for r in dres if r)
 
@@ -254,10 +262,16 @@ def main():
         "baseSha256": hashlib.sha256(idx_bytes).hexdigest(),
     }
     (species_out / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False), encoding="utf-8")
+    # for patchers that merge fields into whatever index the game has (any bake,
+    # with or without Better Shiny): a field another mod owns is kept there
+    patch["animatedBattlers"] = index["animatedBattlers"]
+    (out / "animated-battlers-index-patch.json").write_text(json.dumps(patch), encoding="utf-8")
     files = sorted(str(p.relative_to(out)).replace("\\", "/") for p in species_out.iterdir() if p.is_file())
     (out / "animated-battlers-manifest.json").write_text(json.dumps({
         "mod": "Moving Battlers (BW-style GIFs)", "backupDir": "baked.before-animated",
         "indexBaseSha256": hashlib.sha256(idx_bytes).hexdigest(),
+        "indexPatch": "animated-battlers-index-patch.json", "indexPatchMode": "fields",
+        "keepFieldsFrom": sorted(KEEP_SHINY | HANDS_OFF),
         "strips": counts, "derivedFronts": d_ok, "derivedShiny": d_shiny,
         "keptOtherModShiny": gaps["keptShiny"], "leftToHd": gaps["hd"], "noGif": gaps["noGif"],
         "files": files}, indent=1), encoding="utf-8")
