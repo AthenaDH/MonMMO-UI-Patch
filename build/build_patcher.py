@@ -30,6 +30,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 SRC = HERE / "DarkGlassPatcher.cs"
+SOURCES = [SRC, HERE / "MovingBattlers.cs"]  # Moving Battlers downloads its art at install time
 ASSETS = HERE / "patcher-assets"
 CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
 REFS = ["System.dll", "System.Core.dll", "System.Drawing.dll", "System.Windows.Forms.dll",
@@ -123,7 +124,7 @@ def main():
     cmd = prefix + ["/optimize+", "/target:winexe", f"/out:{exe}"] + refs
     for f, name in resources:
         cmd.append(f"/resource:{f},{name}")
-    cmd.append(str(SRC))
+    cmd += [str(f) for f in SOURCES]
     res = subprocess.run(cmd, capture_output=True, text=True)
     print((res.stdout + res.stderr).strip())
     if res.returncode != 0:

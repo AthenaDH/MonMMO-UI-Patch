@@ -10,6 +10,7 @@
 // Build: build/build_patcher.py (csc on Windows, mcs elsewhere).
 // CLI:   --install / --restore [--dir <game folder>]        client parts, no UI
 //        --mod-install / --mod-uninstall <folder> [--dir ...] converted mod packages in <folder>
+//                                                            ("<built in>" = the built-in ones + Moving Battlers)
 //        --launcher-install / --launcher-remove              Dark Glass launcher
 
 using System;
@@ -869,6 +870,8 @@ namespace MonMMOPatcher
         /// <summary>Optional file beside the manifest with per-species fields to merge into the game's
         /// battle sprite index, so the mod works on any bake of the same game instead of one exact file.</summary>
         public string IndexPatch;
+        /// <summary>Downloads its art at install time instead of carrying it (Moving Battlers).</summary>
+        public bool Download;
 
         public string ReadText(string fileName)
         {
@@ -901,6 +904,7 @@ namespace MonMMOPatcher
         {
             get
             {
+                if (Download) return MovingBattlers.Name;
                 if (IsHdItems) return "HD Items";
                 if (BackupDir.IndexOf("shiny", StringComparison.OrdinalIgnoreCase) >= 0) return "Better Shiny + aura";
                 return Path.GetFileNameWithoutExtension(ModName);
@@ -911,6 +915,7 @@ namespace MonMMOPatcher
         {
             get
             {
+                if (Download) return "Animated battle sprites for every Pok\u00e9mon, downloaded from PokeAPI on GitHub while installing (110-180 MB).";
                 string what = IsHdItems ? Files.Count + " high resolution item icons"
                     : BackupDir.IndexOf("shiny", StringComparison.OrdinalIgnoreCase) >= 0 ? Files.Count + " shiny sprites with aura, battle and overworld"
                     : Files.Count + " files";
@@ -997,6 +1002,7 @@ namespace MonMMOPatcher
                         }
                         catch (Exception ex) { if (warn != null) warn("Skipped built-in " + res + ": " + ex.Message); }
                     }
+                    if (!byBackup.ContainsKey(MovingBattlers.BackupDir)) byBackup[MovingBattlers.BackupDir] = MovingBattlers.Package();
                     continue;
                 }
                 if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
@@ -1062,7 +1068,7 @@ namespace MonMMOPatcher
             }
         }
 
-        private static List<string> ReadAdded(string bak)
+        internal static List<string> ReadAdded(string bak)
         {
             string f = Path.Combine(bak, "added.txt");
             return File.Exists(f) ? File.ReadAllLines(f).Where(l => l.Length > 0).ToList() : new List<string>();
@@ -1104,6 +1110,7 @@ namespace MonMMOPatcher
 
         public static void Install(string gameRoot, ModPackage p, Action<string> log, Action<int> progress)
         {
+            if (p.Download) { MovingBattlers.Install(gameRoot, log, progress); return; }
             string baked = Baked(gameRoot);
             string bak = Path.Combine(gameRoot, p.BackupDir);
             string index = Path.Combine(baked, "ui", "battle", "species", "index.json");
@@ -1251,6 +1258,14 @@ namespace MonMMOPatcher
         }
 
         public static void Uninstall(string gameRoot, ModPackage p, Action<string> log)
+        {
+            if (p.Download) { MovingBattlers.Uninstall(gameRoot, log); return; }
+            UninstallPackage(gameRoot, p, log);
+            // a restored index may predate Moving Battlers: put its animations back in
+            MovingBattlers.ReapplyIfInstalled(gameRoot, log);
+        }
+
+        private static void UninstallPackage(string gameRoot, ModPackage p, Action<string> log)
         {
             if (IsLegacy(gameRoot, p)) AdoptLegacyHd(gameRoot, p, log);
             string baked = Baked(gameRoot);
@@ -1870,7 +1885,9 @@ namespace MonMMOPatcher
             if (app == null) return steps;
             string gameRoot = Client.GameRoot(app);
             bool install = rModInstall.Checked;
-            foreach (OptionRow row in modRows.Where(r => r.Checked && r.Enabled))
+            List<OptionRow> picked = modRows.Where(r => r.Checked && r.Enabled).ToList();
+            if (!install) picked.Reverse();   // undo the newest first
+            foreach (OptionRow row in picked)
             {
                 ModPackage pkg = (ModPackage)row.Tag2;
                 steps.Add(new Step
@@ -2020,7 +2037,11 @@ namespace MonMMOPatcher
                 }
                 if (modDir != null)
                 {
+                    string only = null;   // "<built in>:Moving Battlers" picks one by name
+                    if (modDir.StartsWith(Mods.BuiltInRoot + ":", StringComparison.Ordinal)) { only = modDir.Substring(Mods.BuiltInRoot.Length + 1); modDir = Mods.BuiltInRoot; }
                     List<ModPackage> found = Mods.Scan(new[] { modDir }, Console.Error.WriteLine);
+                    if (only != null) found = found.Where(f => string.Equals(f.DisplayName, only, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (mode == "--mod-uninstall") found.Reverse();
                     if (found.Count == 0) { Console.Error.WriteLine("No mod package (*-manifest.json + .zip) in " + modDir); return 1; }
                     int errors = 0;
                     foreach (ModPackage p in found)
