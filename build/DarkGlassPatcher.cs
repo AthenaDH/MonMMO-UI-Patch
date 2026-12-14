@@ -584,6 +584,9 @@ namespace MonMMOPatcher
     internal static class Client
     {
         public const string JarPrefix = "MonMMO-DarkGlass-";
+        /// <summary>The patch version this patcher installs. The Dark Glass Updater compares it with darkglass.nl/latest.json.</summary>
+        public const string PatchVersion = "1.5.3";
+        public const string VersionFile = "MonMMO-DarkGlass.version";
 
         public static readonly ClientPart[] Parts =
         {
@@ -754,6 +757,9 @@ namespace MonMMOPatcher
             }
             clean.InsertRange(at, wanted);
             File.WriteAllLines(cfgPath, clean.ToArray(), new UTF8Encoding(false));
+            string versionPath = Path.Combine(appDir, VersionFile);
+            if (File.Exists(Path.Combine(appDir, "MonMMO-DarkGlass-Patch.jar"))) File.WriteAllText(versionPath, PatchVersion + Environment.NewLine);
+            else if (File.Exists(versionPath)) File.Delete(versionPath);
             log(wanted.Count == 0
                 ? "MonMMO.cfg is back to the original classpath."
                 : "MonMMO.cfg now loads " + wanted.Count + " Dark Glass jar(s).");
@@ -768,6 +774,8 @@ namespace MonMMOPatcher
         public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonMMO Launcher");
         public static readonly string Original = Path.Combine(Dir, "monmmo-launcher.exe");
         public static readonly string DarkGlass = Path.Combine(Dir, PayloadName);
+        public const string UpdaterName = "DarkGlass-Updater.exe";
+        public static readonly string Updater = Path.Combine(Dir, UpdaterName);
         public static readonly string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MonMMO Dark Glass.lnk");
 
         public static bool Found { get { return File.Exists(Original) || File.Exists(DarkGlass); } }
@@ -807,11 +815,13 @@ namespace MonMMOPatcher
             CloseRunning(log);
             long n = Payload.CopyTo(PayloadName, DarkGlass);
             log("Installed " + PayloadName + " (" + (n / (1024 * 1024)) + " MB) beside the original launcher, which is left untouched.");
+            bool updater = InstallUpdater(log);
+            if (!shortcut && updater && File.Exists(Shortcut)) shortcut = true; // move an existing shortcut onto the updater
             if (shortcut)
             {
                 try
                 {
-                    CreateShortcut(Shortcut, DarkGlass, Dir);
+                    CreateShortcut(Shortcut, updater ? Updater : DarkGlass, Dir);
                     log("Created desktop shortcut \"MonMMO Dark Glass\".");
                 }
                 catch (Exception ex)
@@ -821,9 +831,43 @@ namespace MonMMOPatcher
             }
         }
 
+        /// <summary>
+        /// The updater is what the desktop shortcut starts: it checks darkglass.nl for a newer patch, then
+        /// opens the launcher. It may be the program running this install (an update), so a copy in use is
+        /// renamed out of the way first; Windows allows renaming a running exe.
+        /// </summary>
+        private static bool InstallUpdater(Action<string> log)
+        {
+            if (!Payload.Has(UpdaterName)) return false;
+            try
+            {
+                foreach (string old in Directory.GetFiles(Dir, UpdaterName + ".old*"))
+                {
+                    try { File.Delete(old); } catch (Exception) { }
+                }
+                if (File.Exists(Updater))
+                {
+                    try { File.Delete(Updater); }
+                    catch (Exception) { File.Move(Updater, Updater + ".old" + DateTime.Now.Ticks); }
+                }
+                Payload.CopyTo(UpdaterName, Updater);
+                log("Installed the Dark Glass Updater: the shortcut checks darkglass.nl for a new patch before it opens the launcher.");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                log("Note: the updater could not be installed (" + ex.Message + "). The launcher works without it.");
+                return File.Exists(Updater);
+            }
+        }
+
         public static void Remove(Action<string> log)
         {
             CloseRunning(log);
+            if (File.Exists(Updater))
+            {
+                try { File.Delete(Updater); log("Removed the Dark Glass Updater."); } catch (Exception) { }
+            }
             if (File.Exists(DarkGlass))
             {
                 File.Delete(DarkGlass);
@@ -845,7 +889,7 @@ namespace MonMMOPatcher
             Type st = sc.GetType();
             st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { target });
             st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { workDir });
-            st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { target + ",0" });
+            st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { (File.Exists(DarkGlass) ? DarkGlass : target) + ",0" });
             st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "MonMMO Launcher (Dark Glass)" });
             st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
             Marshal.FinalReleaseComObject(sc);
