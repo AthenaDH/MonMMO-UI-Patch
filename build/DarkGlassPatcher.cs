@@ -1,4 +1,4 @@
-// MonMMO Dark Glass Patcher: a step-by-step wizard (Welcome -> Options -> Progress) that installs or
+﻿// MonMMO Dark Glass Patcher: a step-by-step wizard (Welcome -> Options -> Progress) that installs or
 // restores the Dark Glass client patch parts, the Dark Glass launcher, and converted mod packages.
 //
 // Payload files (jars, launcher exe) are taken from, in order: resources embedded in this exe,
@@ -585,7 +585,7 @@ namespace MonMMOPatcher
     {
         public const string JarPrefix = "MonMMO-DarkGlass-";
         /// <summary>The patch version this patcher installs. The Dark Glass Updater compares it with darkglass.nl/latest.json.</summary>
-        public const string PatchVersion = "1.5.3";
+        public const string PatchVersion = "1.6.1";
         public const string VersionFile = "MonMMO-DarkGlass.version";
 
         public static readonly ClientPart[] Parts =

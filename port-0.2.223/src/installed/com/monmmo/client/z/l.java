@@ -116,6 +116,17 @@ public final class l {
         l2.a(color, color2, f2, f3, f4, f5, f6);
     }
 
+    private static boolean dgFastBattle;
+
+    /** "Battles (Instant)" in the Instant Strings menu turns on 0.2.223's own fast-battle mode (every animation and wait is 0). */
+    static void dgSyncFastBattle() {
+        boolean on = com.monmmo.client.z.g.HudLayout.isInstantBattleText();
+        if (on != dgFastBattle) {
+            dgFastBattle = on;
+            com.monmmo.client.z.b.ar.a.a(on);
+        }
+    }
+
     public final void a(Color color, float f2, float f3, float f4, float f5, float f6) {
         Intrinsics.checkNotNullParameter((Object)color, (String)"");
         if (f4 <= 0.0f || f5 <= 0.0f) {
@@ -270,6 +281,7 @@ public final class l {
         Intrinsics.checkNotNullParameter((Object)spriteBatch, (String)"");
         Intrinsics.checkNotNullParameter((Object)orthographicCamera, (String)"");
         com.monmmo.client.z.g.EncounterTracker.pollActiveBattle();
+        l.dgSyncFastBattle();
         shapeRenderer.setProjectionMatrix(orthographicCamera.combined);
         spriteBatch.setProjectionMatrix(orthographicCamera.combined);
         int mode = 0; // 0 = none, 1 = shapeRenderer, 2 = spriteBatch

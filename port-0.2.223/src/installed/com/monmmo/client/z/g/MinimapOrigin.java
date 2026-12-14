@@ -19,12 +19,20 @@ public final class MinimapOrigin {
     private static boolean decided;
     private static int ox;
     private static int oy;
+    private static long lastLog;
+    private static int logged;
+    private static boolean undecidedLogged;
 
     private MinimapOrigin() {
     }
 
     public static int x(dc.b r) {
         resolve(r);
+        long now = System.currentTimeMillis();
+        if (now - lastLog > 5000L) {
+            lastLog = now;
+            log("pos " + key + " raw=" + r.f() + "," + r.g() + " ready=" + r.h() + " decided=" + decided + " origin=" + ox + "," + oy + " local=" + (r.f() - ox) + "," + (r.g() - oy));
+        }
         return r.f() - ox;
     }
 
@@ -46,6 +54,7 @@ public final class MinimapOrigin {
         if (!k.equals(key)) {
             key = k;
             decided = false;
+            undecidedLogged = false;
             ox = 0;
             oy = 0;
         }
@@ -56,6 +65,7 @@ public final class MinimapOrigin {
         int[] m = META.get(k);
         if (m == null) {
             decided = true;
+            log("no map data for " + k + " raw=" + r.f() + "," + r.g());
             return;
         }
         int x = r.f();
@@ -70,6 +80,22 @@ public final class MinimapOrigin {
             decided = true;
         } else if (local && !world) {
             decided = true;
+        }
+        if (decided || !undecidedLogged) {
+            undecidedLogged = !decided;
+            log("resolve " + k + " raw=" + x + "," + y + " size=" + m[0] + "x" + m[1] + " meta=" + m[2] + "," + m[3] + " local=" + local + " world=" + world + " -> origin " + ox + "," + oy + (decided ? "" : " (undecided)"));
+        }
+    }
+
+    /** Writes to %TEMP%\\darkglass-minimap.log so a wrong marker can be traced to its numbers. */
+    private static void log(String s) {
+        if (!Boolean.getBoolean("darkglass.minimapLog") || logged > 4000) {
+            return;
+        }
+        ++logged;
+        try (java.io.FileWriter w = new java.io.FileWriter(new java.io.File(System.getProperty("java.io.tmpdir"), "darkglass-minimap.log"), true)) {
+            w.write(java.time.LocalTime.now().withNano(0) + " " + s + System.lineSeparator());
+        } catch (Throwable ignored) {
         }
     }
 
