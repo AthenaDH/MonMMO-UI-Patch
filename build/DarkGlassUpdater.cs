@@ -56,6 +56,12 @@ namespace DarkGlassUpdater
             Application.SetCompatibleTextRenderingDefault(false);
             try
             {
+                if (args.Contains("--after-update"))
+                {
+                    // Started by the previous updater once it installed this one: just open the launcher.
+                    if (StartLauncher() && !args.Contains("--no-bridge")) Bridge.Serve();
+                    return 0;
+                }
                 Offer offer = Offer.Find(feed);
                 if (checkOnly)
                 {
@@ -67,6 +73,7 @@ namespace DarkGlassUpdater
                     UpdateForm form = new UpdateForm(offer);
                     if (args.Contains("--auto")) form.Shown += (s, e) => form.AutoUpdate(); // unattended test run
                     Application.Run(form);
+                    if (form.Updated && !noLaunch && HandOver()) return 0;
                 }
             }
             catch (Exception ex)
@@ -80,6 +87,27 @@ namespace DarkGlassUpdater
             }
             else if (args.Contains("--bridge-only")) Bridge.Serve();
             return 0;
+        }
+
+        /// <summary>
+        /// After an update the freshly installed updater (it may be newer than this running one) opens the
+        /// launcher and serves its Mods page.
+        /// </summary>
+        private static bool HandOver()
+        {
+            string fresh = Path.Combine(LauncherDir, "DarkGlass-Updater.exe");
+            try
+            {
+                if (!File.Exists(fresh)) return false;
+                Process.Start(new ProcessStartInfo(fresh, "--after-update") { WorkingDirectory = LauncherDir, UseShellExecute = false });
+                Log("handed over to the installed updater");
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log("hand over failed: " + ex.Message);
+                return false;
+            }
         }
 
         /// <summary>Opens the Dark Glass launcher (or the original one); true when it is the Dark Glass one.</summary>
@@ -598,6 +626,7 @@ namespace DarkGlassUpdater
         private readonly ProgressBar bar;
         private volatile bool cancel = false;
         private bool busy;
+        public bool Updated;
 
         public UpdateForm(Offer o)
         {
@@ -739,6 +768,7 @@ namespace DarkGlassUpdater
                 }
                 Program.Log("updated to " + offer.Version);
                 ok = true;
+                Updated = true;
                 try { Directory.Delete(dir, true); } catch (Exception) { }
                 Say("Updated to v" + offer.Version + ". Opening the launcher...", Ok);
                 Thread.Sleep(900);

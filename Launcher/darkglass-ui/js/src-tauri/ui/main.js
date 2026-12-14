@@ -682,7 +682,7 @@ async function loadMods() {
     }
     catch {
         $("modsCards").textContent = "";
-        setMsg("modsMsg", "Open the launcher with the MonMMO Dark Glass desktop shortcut to switch mods here.", "bad");
+        setMsg("modsMsg", "The mod switcher is not running. Close the launcher and open it again with the MonMMO Dark Glass desktop shortcut, then come back here.", "bad");
         return;
     }
     if (!state.ok) {
