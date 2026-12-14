@@ -4,7 +4,7 @@ A non-destructive UI/UX overhaul and quality-of-life patch for **MonMMO (client 
 
 > **Quick Install:** Download `MonMMO-Patcher.exe` from the [Latest Release](https://github.com/AthenaDH/MonMMO-UI-Patch/releases/latest), close MonMMO and the launcher, run it and choose *Install / Update*.
 
-Current release: **v1.6.1** for client **0.2.223**. From v1.6.1 the *MonMMO Dark Glass* desktop shortcut checks darkglass.nl for a newer patch and installs it in one click (`build/DarkGlassUpdater.cs`). v1.6.1 also adds the Dark Glass hotbar and the *Battles (Instant)* option. The release notes are on the [Releases page](https://github.com/AthenaDH/MonMMO-UI-Patch/releases).
+Current release: **v1.6.2** for client **0.2.223**. v1.6.2 adds a *Mods* page to the Dark Glass launcher to switch mods on and off (`Launcher/darkglass-ui`). From v1.6.1 the *MonMMO Dark Glass* desktop shortcut checks darkglass.nl for a newer patch and installs it in one click (`build/DarkGlassUpdater.cs`). v1.6.1 also adds the Dark Glass hotbar and the *Battles (Instant)* option. The release notes are on the [Releases page](https://github.com/AthenaDH/MonMMO-UI-Patch/releases).
 
 ### Client 0.2.223
 0.2.223 renamed the client's obfuscated classes, so the 0.2.222 patch stopped the game from starting. v1.5.0 and v1.5.2 are rebuilt for 0.2.223 (see [`port-0.2.223/`](port-0.2.223/README.md)):

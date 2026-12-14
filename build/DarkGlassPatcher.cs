@@ -12,6 +12,8 @@
 //        --mod-install / --mod-uninstall <folder> [--dir ...] converted mod packages in <folder>
 //                                                            ("<built in>" = the built-in ones + Moving Battlers)
 //        --launcher-install / --launcher-remove              Dark Glass launcher
+//        --mods-json [--dir ...]                             mods this patcher offers, as JSON (launcher Mods page)
+//        --mod-set <backupDir> on|off [--dir ...]            install or remove one of them
 
 using System;
 using System.Collections;
@@ -585,7 +587,7 @@ namespace MonMMOPatcher
     {
         public const string JarPrefix = "MonMMO-DarkGlass-";
         /// <summary>The patch version this patcher installs. The Dark Glass Updater compares it with darkglass.nl/latest.json.</summary>
-        public const string PatchVersion = "1.6.1";
+        public const string PatchVersion = "1.6.2";
         public const string VersionFile = "MonMMO-DarkGlass.version";
 
         public static readonly ClientPart[] Parts =
@@ -816,6 +818,7 @@ namespace MonMMOPatcher
             long n = Payload.CopyTo(PayloadName, DarkGlass);
             log("Installed " + PayloadName + " (" + (n / (1024 * 1024)) + " MB) beside the original launcher, which is left untouched.");
             bool updater = InstallUpdater(log);
+            KeepPatcher(log);
             if (!shortcut && updater && File.Exists(Shortcut)) shortcut = true; // move an existing shortcut onto the updater
             if (shortcut)
             {
@@ -861,9 +864,32 @@ namespace MonMMOPatcher
             }
         }
 
+        public static readonly string KeptPatcher = Path.Combine(Dir, "darkglass", "MonMMO-Patcher.exe");
+
+        /// <summary>A copy of this patcher beside the launcher: the launcher's Mods page switches mods with it.</summary>
+        private static void KeepPatcher(Action<string> log)
+        {
+            try
+            {
+                string self = Assembly.GetExecutingAssembly().Location;
+                if (string.Equals(Path.GetFullPath(self), Path.GetFullPath(KeptPatcher), StringComparison.OrdinalIgnoreCase)) return;
+                Directory.CreateDirectory(Path.GetDirectoryName(KeptPatcher));
+                string tmp = KeptPatcher + ".tmp";
+                File.Copy(self, tmp, true);
+                if (File.Exists(KeptPatcher)) File.Delete(KeptPatcher);
+                File.Move(tmp, KeptPatcher);
+                log("Kept a copy of the patcher for the launcher's Mods page.");
+            }
+            catch (Exception ex)
+            {
+                log("Note: the launcher's Mods page will not work (" + ex.Message + ").");
+            }
+        }
+
         public static void Remove(Action<string> log)
         {
             CloseRunning(log);
+            try { if (File.Exists(KeptPatcher)) File.Delete(KeptPatcher); } catch (Exception) { }
             if (File.Exists(Updater))
             {
                 try { File.Delete(Updater); log("Removed the Dark Glass Updater."); } catch (Exception) { }
@@ -2051,10 +2077,39 @@ namespace MonMMOPatcher
 
         // ---------------- entry
 
+        /// <summary>The launcher's Mods page (through the Dark Glass Updater) lists and switches mods with this.</summary>
+        private static int ModsCli(string appDir, string mode, string id, string state)
+        {
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
+            string root = Client.GameRoot(appDir);
+            List<ModPackage> all = Mods.Scan(Mods.DefaultRoots(), null);
+            if (mode == "--mods-json")
+            {
+                var list = all.Select(p => new Dictionary<string, object>
+                {
+                    { "id", p.BackupDir }, { "name", p.DisplayName }, { "summary", p.Summary },
+                    { "installed", Mods.IsInstalled(root, p) }, { "download", p.Download }
+                }).ToList();
+                Console.Out.Write(new JavaScriptSerializer().Serialize(list));
+                Console.Out.Flush();
+                return 0;
+            }
+            ModPackage pkg = all.FirstOrDefault(p => string.Equals(p.BackupDir, id, StringComparison.OrdinalIgnoreCase));
+            if (pkg == null) { Console.Error.WriteLine("No mod " + id); return 1; }
+            if (Client.IsRunning()) { Console.Error.WriteLine("Close MonMMO first."); return 2; }
+            try
+            {
+                if (state == "on") Mods.Install(root, pkg, Console.WriteLine, pct => Console.WriteLine("progress " + pct));
+                else Mods.Uninstall(root, pkg, Console.WriteLine);
+                return 0;
+            }
+            catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+        }
+
         [STAThread]
         public static int Main(string[] args)
         {
-            string mode = null, dirArg = null, shotPage = null, shotOut = null, modDir = null;
+            string mode = null, dirArg = null, shotPage = null, shotOut = null, modDir = null, modId = null, modState = null;
             bool shotRestore = false;
             for (int i = 0; i < args.Length; i++)
             {
@@ -2065,6 +2120,8 @@ namespace MonMMOPatcher
                 else if (args[i] == "--shot-restore") shotRestore = true;
                 else if ((args[i] == "--mod-install" || args[i] == "--mod-uninstall") && i + 1 < args.Length) { mode = args[i]; modDir = args[++i]; }
                 else if (args[i] == "--launcher-install" || args[i] == "--launcher-remove") mode = args[i];
+                else if (args[i] == "--mods-json") mode = args[i];
+                else if (args[i] == "--mod-set" && i + 2 < args.Length) { mode = args[i]; modId = args[++i]; modState = args[++i]; }
             }
 
             if (mode == "--launcher-install") { Launcher.Install(false, Console.WriteLine); return 0; }
@@ -2079,6 +2136,7 @@ namespace MonMMOPatcher
                     Console.Error.WriteLine("MonMMO.cfg not found in: " + (target ?? "<none>"));
                     return 1;
                 }
+                if (mode == "--mods-json" || mode == "--mod-set") return ModsCli(appDir, mode, modId, modState);
                 if (modDir != null)
                 {
                     string only = null;   // "<built in>:Moving Battlers" picks one by name

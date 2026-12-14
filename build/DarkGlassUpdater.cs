@@ -18,6 +18,7 @@ using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -72,19 +73,240 @@ namespace DarkGlassUpdater
             {
                 Log("ERROR " + ex);
             }
-            if (!noLaunch) StartLauncher();
+            if (!noLaunch)
+            {
+                bool dg = StartLauncher();
+                if (dg && !args.Contains("--no-bridge")) Bridge.Serve();
+            }
+            else if (args.Contains("--bridge-only")) Bridge.Serve();
             return 0;
         }
 
-        public static void StartLauncher()
+        /// <summary>Opens the Dark Glass launcher (or the original one); true when it is the Dark Glass one.</summary>
+        public static bool StartLauncher()
         {
             foreach (string name in new[] { "monmmo-launcher-darkglass.exe", "monmmo-launcher.exe" })
             {
                 string exe = Path.Combine(LauncherDir, name);
                 if (!File.Exists(exe)) continue;
                 try { Process.Start(new ProcessStartInfo(exe) { WorkingDirectory = LauncherDir }); }
-                catch (Exception ex) { Log("could not start " + exe + ": " + ex.Message); }
+                catch (Exception ex) { Log("could not start " + exe + ": " + ex.Message); return false; }
+                return name.Contains("darkglass");
+            }
+            return false;
+        }
+    }
+
+    // ------------------------------------------------------------------ the launcher's Mods page
+
+    /// <summary>
+    /// The launcher's page cannot write files, so while the Dark Glass launcher is open this process answers
+    /// its Mods page on http://127.0.0.1:47613 (only for the launcher's own page, checked by its Origin) and
+    /// switches mods with the patcher copy the patcher keeps in "MonMMO Launcher\darkglass". It quits when
+    /// the launcher closes.
+    /// </summary>
+    internal static class Bridge
+    {
+        public const int Port = 47613;
+        private static readonly string Patcher = Path.Combine(Program.LauncherDir, "darkglass", "MonMMO-Patcher.exe");
+        private static readonly object Gate = new object();
+        private static string jobId, jobState, jobError;
+        private static bool jobBusy, jobOk;
+        private static readonly List<string> jobLog = new List<string>();
+        private static int jobProgress;
+
+        public static void Serve()
+        {
+            TcpListener listener;
+            try
+            {
+                listener = new TcpListener(IPAddress.Loopback, Port);
+                listener.Start();
+            }
+            catch (Exception ex)
+            {
+                Program.Log("mods bridge not started (" + ex.Message + "), another one is probably running");
                 return;
+            }
+            Program.Log("mods bridge on 127.0.0.1:" + Port);
+            Thread watch = new Thread(() =>
+            {
+                Thread.Sleep(20000);
+                int gone = 0;
+                while (true)
+                {
+                    bool open = Process.GetProcessesByName("monmmo-launcher-darkglass").Length > 0;
+                    bool busy;
+                    lock (Gate) busy = jobBusy;
+                    gone = open || busy ? 0 : gone + 1;
+                    if (gone >= 2) { Program.Log("launcher closed, mods bridge stops"); Environment.Exit(0); }
+                    Thread.Sleep(5000);
+                }
+            }) { IsBackground = true };
+            watch.Start();
+            while (true)
+            {
+                TcpClient c;
+                try { c = listener.AcceptTcpClient(); }
+                catch (Exception) { return; }
+                ThreadPool.QueueUserWorkItem(_ => { try { Handle(c); } catch (Exception ex) { Program.Log("bridge: " + ex.Message); } finally { c.Close(); } });
+            }
+        }
+
+        private static bool AllowedOrigin(string o)
+        {
+            return o == "http://tauri.localhost" || o == "https://tauri.localhost" || o == "tauri://localhost";
+        }
+
+        private static void Handle(TcpClient c)
+        {
+            c.ReceiveTimeout = 5000;
+            NetworkStream ns = c.GetStream();
+            StreamReader r = new StreamReader(ns, Encoding.ASCII);
+            string first = r.ReadLine();
+            if (first == null) return;
+            Dictionary<string, string> h = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            string line;
+            while (!string.IsNullOrEmpty(line = r.ReadLine()))
+            {
+                int i = line.IndexOf(':');
+                if (i > 0) h[line.Substring(0, i).Trim()] = line.Substring(i + 1).Trim();
+            }
+            string[] parts = first.Split(' ');
+            if (parts.Length < 2) return;
+            string method = parts[0], path = parts[1];
+            string origin;
+            h.TryGetValue("Origin", out origin);
+            if (!AllowedOrigin(origin)) { Reply(ns, 403, null, "{\"ok\":false,\"error\":\"forbidden\"}"); return; }
+            if (method == "OPTIONS") { Reply(ns, 204, origin, null); return; }
+            string query = path.Contains("?") ? path.Substring(path.IndexOf('?') + 1) : "";
+            path = path.Contains("?") ? path.Substring(0, path.IndexOf('?')) : path;
+            JavaScriptSerializer js = new JavaScriptSerializer();
+            if (method == "GET" && path == "/mods")
+            {
+                Reply(ns, 200, origin, js.Serialize(ListMods()));
+                return;
+            }
+            if (method == "GET" && path == "/status")
+            {
+                Reply(ns, 200, origin, js.Serialize(Status()));
+                return;
+            }
+            if (method == "POST" && path == "/mods/set")
+            {
+                Dictionary<string, string> q = query.Split('&').Where(s => s.Contains("=")).ToDictionary(
+                    s => Uri.UnescapeDataString(s.Substring(0, s.IndexOf('='))), s => Uri.UnescapeDataString(s.Substring(s.IndexOf('=') + 1)));
+                string id, st;
+                q.TryGetValue("id", out id);
+                q.TryGetValue("state", out st);
+                string err = Start(id, st);
+                Reply(ns, err == null ? 202 : 409, origin, js.Serialize(new Dictionary<string, object> { { "ok", err == null }, { "error", err } }));
+                return;
+            }
+            Reply(ns, 404, origin, "{\"ok\":false,\"error\":\"not found\"}");
+        }
+
+        private static void Reply(NetworkStream ns, int code, string origin, string body)
+        {
+            byte[] b = Encoding.UTF8.GetBytes(body ?? "");
+            StringBuilder sb = new StringBuilder();
+            sb.Append("HTTP/1.1 ").Append(code).Append(code == 200 ? " OK" : code == 202 ? " Accepted" : code == 204 ? " No Content" : " Error").Append("\r\n");
+            if (origin != null)
+            {
+                sb.Append("Access-Control-Allow-Origin: ").Append(origin).Append("\r\n");
+                sb.Append("Access-Control-Allow-Methods: GET, POST\r\nAccess-Control-Allow-Headers: content-type\r\nAccess-Control-Allow-Private-Network: true\r\nVary: Origin\r\n");
+            }
+            sb.Append("Content-Type: application/json; charset=utf-8\r\nCache-Control: no-store\r\nConnection: close\r\n");
+            sb.Append("Content-Length: ").Append(b.Length).Append("\r\n\r\n");
+            byte[] head = Encoding.ASCII.GetBytes(sb.ToString());
+            ns.Write(head, 0, head.Length);
+            ns.Write(b, 0, b.Length);
+            ns.Flush();
+        }
+
+        private static Dictionary<string, object> Status()
+        {
+            lock (Gate)
+            {
+                return new Dictionary<string, object>
+                {
+                    { "busy", jobBusy }, { "id", jobId }, { "state", jobState }, { "ok", jobOk }, { "error", jobError },
+                    { "progress", jobProgress }, { "log", jobLog.Skip(Math.Max(0, jobLog.Count - 6)).ToList() },
+                    { "gameRunning", Game.Running() }
+                };
+            }
+        }
+
+        private static Dictionary<string, object> ListMods()
+        {
+            Dictionary<string, object> res = new Dictionary<string, object> { { "ok", false }, { "job", Status() } };
+            string app = Game.FindAppDir();
+            if (app == null) { res["error"] = "MonMMO was not found on this PC."; return res; }
+            if (!File.Exists(Patcher)) { res["error"] = "Run the Dark Glass patcher (v1.6.2 or newer) once, then mods can be switched here."; return res; }
+            try
+            {
+                string outp = RunPatcher("--mods-json --dir \"" + app + "\"", null);
+                res["mods"] = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(outp);
+                res["ok"] = true;
+            }
+            catch (Exception ex) { res["error"] = ex.Message; }
+            return res;
+        }
+
+        private static string Start(string id, string state)
+        {
+            if (string.IsNullOrEmpty(id) || (state != "on" && state != "off")) return "bad request";
+            if (Regex.IsMatch(id, "[\"\\\\]") || id.Contains("..")) return "bad mod id";
+            if (Game.Running()) return "Close MonMMO first, then switch mods.";
+            string app = Game.FindAppDir();
+            if (app == null || !File.Exists(Patcher)) return "The patcher copy or the game was not found.";
+            lock (Gate)
+            {
+                if (jobBusy) return "Another mod is still being switched.";
+                jobBusy = true; jobId = id; jobState = state; jobOk = false; jobError = null; jobProgress = 0; jobLog.Clear();
+            }
+            new Thread(() =>
+            {
+                try
+                {
+                    RunPatcher("--mod-set \"" + id + "\" " + state + " --dir \"" + app + "\"", s =>
+                    {
+                        lock (Gate)
+                        {
+                            if (s.StartsWith("progress ")) { int p; if (int.TryParse(s.Substring(9), out p)) jobProgress = p; }
+                            else jobLog.Add(s);
+                        }
+                    });
+                    lock (Gate) { jobOk = true; jobProgress = 100; }
+                    Program.Log("mod " + id + " " + state);
+                }
+                catch (Exception ex)
+                {
+                    lock (Gate) jobError = ex.Message;
+                    Program.Log("mod " + id + " " + state + " failed: " + ex.Message);
+                }
+                finally { lock (Gate) jobBusy = false; }
+            }) { IsBackground = true }.Start();
+            return null;
+        }
+
+        private static string RunPatcher(string args, Action<string> line)
+        {
+            ProcessStartInfo si = new ProcessStartInfo(Patcher, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, StandardOutputEncoding = Encoding.UTF8 };
+            using (Process p = Process.Start(si))
+            {
+                StringBuilder err = new StringBuilder(), all = new StringBuilder();
+                p.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (err) err.AppendLine(e.Data); };
+                p.BeginErrorReadLine();
+                string l;
+                while ((l = p.StandardOutput.ReadLine()) != null)
+                {
+                    all.AppendLine(l);
+                    if (line != null) line(l);
+                }
+                p.WaitForExit();
+                if (p.ExitCode != 0) throw new InvalidOperationException(err.ToString().Trim().Length > 0 ? err.ToString().Trim() : "the patcher stopped with code " + p.ExitCode);
+                return all.ToString();
             }
         }
     }
