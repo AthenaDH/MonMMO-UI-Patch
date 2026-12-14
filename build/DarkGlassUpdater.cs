@@ -129,7 +129,7 @@ namespace DarkGlassUpdater
 
     /// <summary>
     /// The launcher's page cannot write files, so while the Dark Glass launcher is open this process answers
-    /// its Mods page on http://127.0.0.1:47613 (only for the launcher's own page, checked by its Origin) and
+    /// its Mods page on http://dg.localhost:47613 (127.0.0.1 and ::1) (only for the launcher's own page, checked by its Origin) and
     /// switches mods with the patcher copy the patcher keeps in "MonMMO Launcher\darkglass". It quits when
     /// the launcher closes.
     /// </summary>
@@ -157,6 +157,14 @@ namespace DarkGlassUpdater
                 return;
             }
             Program.Log("mods bridge on 127.0.0.1:" + Port);
+            try
+            {
+                // dg.localhost may resolve to ::1 first.
+                TcpListener v6 = new TcpListener(IPAddress.IPv6Loopback, Port);
+                v6.Start();
+                new Thread(() => Accept(v6)) { IsBackground = true }.Start();
+            }
+            catch (Exception ex) { Program.Log("no IPv6 loopback listener: " + ex.Message); }
             Thread watch = new Thread(() =>
             {
                 Thread.Sleep(20000);
@@ -172,6 +180,11 @@ namespace DarkGlassUpdater
                 }
             }) { IsBackground = true };
             watch.Start();
+            Accept(listener);
+        }
+
+        private static void Accept(TcpListener listener)
+        {
             while (true)
             {
                 TcpClient c;

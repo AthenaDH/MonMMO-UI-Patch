@@ -631,7 +631,7 @@ void boot();
 // ---------- mods (Dark Glass) ----------
 // The page cannot write files, so the Dark Glass Updater (which the desktop shortcut starts) answers
 // on 127.0.0.1 while the launcher is open and switches mods with the patcher's own install/remove.
-const MODS_URL = "http://127.0.0.1:47613";
+const MODS_URL = "http://dg.localhost:47613"; // *.localhost is loopback; the launcher's policy allows *.localhost
 let modsPoll = null;
 async function modsGet(path) {
     const res = await fetch(MODS_URL + path, { cache: "no-store" });

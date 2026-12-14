@@ -13,6 +13,11 @@ tof,dof,offof=table(src)
 want=('/index.html','/styles.css','/js/src-tauri/ui/main.js')
 blobs={k:brotli.compress(open(os.path.join(folder,*k.strip('/').split('/')),'rb').read(),quality=11) for k in want}
 data=bytearray(open(src,'rb').read())
+# The backend adds a content policy header whose connect-src is only the IPC origins. Widen it, same
+# length, to every *.localhost port so the Mods page can reach the Dark Glass Updater on dg.localhost.
+old,new=b'ipc: http://ipc.localhost',b'ipc: http://*.localhost:*'
+assert len(old)==len(new) and data.count(old)==1, 'policy string not found once'
+data=data.replace(old,new)
 FA=pe.OPTIONAL_HEADER.FileAlignment; SA=pe.OPTIONAL_HEADER.SectionAlignment
 last=pe.sections[-1]
 al=lambda x,a:(x+a-1)//a*a

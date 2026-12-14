@@ -587,7 +587,7 @@ namespace MonMMOPatcher
     {
         public const string JarPrefix = "MonMMO-DarkGlass-";
         /// <summary>The patch version this patcher installs. The Dark Glass Updater compares it with darkglass.nl/latest.json.</summary>
-        public const string PatchVersion = "1.6.2";
+        public const string PatchVersion = "1.6.3";
         public const string VersionFile = "MonMMO-DarkGlass.version";
 
         public static readonly ClientPart[] Parts =
