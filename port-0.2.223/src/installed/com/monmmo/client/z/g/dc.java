@@ -745,13 +745,20 @@ public final class dc {
 
     /**
      * A party member's badges, right of their team: their current region's 8 (Johto: its 8 over Kanto's 8).
-     * Nothing when the member has no Dark Glass (the game server does not send other players' badges).
+     * Empty slots when the member has no Dark Glass data (the game server does not send other players' badges).
      */
     private static void drawMemberBadges(l l2, m m2, int[] data, float x0, float x1, float y, float h, float f12, Color dim, Color slotFill, Color slotEdge) {
-        if (data == null) {
-            return;
+        // No relay data (member not on Dark Glass v1.6.6+, or not fetched yet): empty slots for the viewer's region.
+        int region;
+        if (data != null) {
+            region = data[0];
+        } else {
+            an an2 = dc.resolveHudTrainer();
+            region = an2 != null ? an2.c() : 0;
         }
-        int region = data[0] >= 0 && data[0] < com.monmmo.darkglass.BadgeRelay.REGIONS ? data[0] : 0;
+        if (region < 0 || region >= com.monmmo.darkglass.BadgeRelay.REGIONS) {
+            region = 0;
+        }
         int rows = region == 4 ? 2 : 1;
         float gap = 2.0f * f12;
         float size = Math.min((h - (float)(rows - 1) * gap) / (float)rows, (x1 - x0 - 7.0f * gap) / 8.0f);
@@ -765,6 +772,10 @@ public final class dc {
             for (int i = 0; i < 8; ++i) {
                 int idx = row * 8 + i;
                 float bx = x1 - 8.0f * size - 7.0f * gap + (float)i * (size + gap);
+                if (data == null) {
+                    l2.a(slotFill, slotEdge, bx, by, size, size, 3.0f, 0.6f);
+                    continue;
+                }
                 boolean got = com.monmmo.darkglass.BadgeRelay.earned(data, region, idx);
                 Texture texture = null;
                 try {
