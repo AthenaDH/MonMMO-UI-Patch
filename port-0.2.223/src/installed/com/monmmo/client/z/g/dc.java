@@ -759,39 +759,50 @@ public final class dc {
         if (region < 0 || region >= com.monmmo.darkglass.BadgeRelay.REGIONS) {
             region = 0;
         }
-        int rows = region == 4 ? 2 : 1;
-        float gap = 2.0f * f12;
-        float size = Math.min((h - (float)(rows - 1) * gap) / (float)rows, (x1 - x0 - 7.0f * gap) / 8.0f);
+        // Same look as the trainer bar's own badge row: one row of framed slots, dimmed badge when not earned.
+        int nb = region == 4 ? 16 : 8;
+        float gap = 3.0f * f12;
+        float size = Math.min(h, 18.0f * f12);
+        int rows = 1;
+        if ((float)nb * size + (float)(nb - 1) * gap > x1 - x0) {
+            size = (x1 - x0 - (float)(nb - 1) * gap) / (float)nb;
+            if (size < 11.0f * f12 && nb > 8) {
+                // too narrow for one row of 16: Johto over Kanto
+                rows = 2;
+                gap = 2.0f * f12;
+                size = Math.min((h - gap) / 2.0f, (x1 - x0 - 7.0f * gap) / 8.0f);
+            }
+        }
         if (size < 6.0f) {
             return;
         }
+        int perRow = nb / rows;
         float rowsH = (float)rows * size + (float)(rows - 1) * gap;
-        for (int row = 0; row < rows; ++row) {
-            // Johto: top row Johto, bottom row Kanto (indexes 8-15 of Johto's list, like the trainer bar).
+        for (int idx = 0; idx < nb; ++idx) {
+            int row = idx / perRow;
+            int col = idx % perRow;
+            float bx = x1 - (float)perRow * size - (float)(perRow - 1) * gap + (float)col * (size + gap);
             float by = y + (h - rowsH) * 0.5f + (float)(rows - 1 - row) * (size + gap);
-            for (int i = 0; i < 8; ++i) {
-                int idx = row * 8 + i;
-                float bx = x1 - 8.0f * size - 7.0f * gap + (float)i * (size + gap);
-                if (data == null) {
-                    l2.a(slotFill, slotEdge, bx, by, size, size, 3.0f, 0.6f);
-                    continue;
-                }
-                boolean got = com.monmmo.darkglass.BadgeRelay.earned(data, region, idx);
-                Texture texture = null;
-                try {
-                    texture = m2 != null ? m2.b(region, idx) : null;
-                }
-                catch (Throwable throwable) {
-                }
-                if (texture != null) {
-                    if (got) {
-                        l2.b(texture, bx, by, size, size);
-                    } else {
-                        l2.a(new TextureRegion(texture), bx, by, size, size, dim);
-                    }
-                } else {
-                    l2.a(got ? new Color(1.0f, 0.855f, 0.408f, 0.95f) : slotFill, slotEdge, bx, by, size, size, 3.0f, 0.6f);
-                }
+            boolean got = data != null && com.monmmo.darkglass.BadgeRelay.earned(data, region, idx);
+            if (!got) {
+                l2.a(slotFill, slotEdge, bx - 1.0f, by - 1.0f, size + 2.0f, size + 2.0f, 5.0f, 0.8f);
+            }
+            if (data == null) {
+                continue;
+            }
+            Texture texture = null;
+            try {
+                texture = m2 != null ? m2.b(region, idx) : null;
+            }
+            catch (Throwable throwable) {
+            }
+            if (texture == null) {
+                continue;
+            }
+            if (got) {
+                l2.b(texture, bx, by, size, size);
+            } else {
+                l2.a(new TextureRegion(texture), bx, by, size, size, dim);
             }
         }
     }
