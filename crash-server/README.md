@@ -29,3 +29,9 @@ Pressing **Send report** posts their message, the error and the last ~400 KB of 
   `/etc/darkglass-crash.env` and `systemctl restart darkglass-crash`.
 - The front proxy must allow 1 MB request bodies on `/api/crash` (nginx's default is exactly 1 MB; the game
   keeps uploads under 900 KB).
+
+## Where it runs now (Dec 15 2026)
+darkglass.nl's front proxy (192.168.1.129) forwards every path to 192.168.1.208, so the receiver runs on .208.
+It was installed with `DG_SITE_FILE=/etc/nginx/sites-available/monmmo-updates` (backup
+`monmmo-updates.before-crash-20261215-031220`). The admin login is in `crash-server\crash-admin-login.txt`
+on the release PC, which is never committed.

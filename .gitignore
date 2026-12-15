@@ -82,3 +82,6 @@ Reference/
 Archive/
 HD-Battle-Server/
 MODS/
+
+# crash reporter admin login (release PC only)
+crash-server/crash-admin-login.txt

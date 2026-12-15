@@ -48,15 +48,23 @@ echo "== nginx"
 mkdir -p /etc/nginx/snippets
 install -m 644 "$HERE/nginx-zone.conf" "$ZONE"
 install -m 644 "$HERE/nginx-locations.conf" "$SNIPPET"
-SITES=$(grep -lE "server_name[^;]*darkglass\.nl" /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf 2>/dev/null | xargs -r readlink -f | sort -u || true)
-[ -n "$SITES" ] || { echo "no nginx site with server_name darkglass.nl found; add '$INCLUDE_LINE' to it by hand"; exit 1; }
+# DG_SITE_FILE picks the site by hand (darkglass.nl's own block lives on the front proxy; the web server
+# behind it, 192.168.1.208, serves everything from its "server_name _" site monmmo-updates).
+if [ -n "${DG_SITE_FILE:-}" ]; then
+  SITES=$(readlink -f "$DG_SITE_FILE")
+  SERVER_NAME_RE="server_name[^;]*;"
+else
+  SITES=$(grep -lE "server_name[^;]*darkglass\.nl" /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf 2>/dev/null | xargs -r readlink -f | sort -u || true)
+  SERVER_NAME_RE="server_name[^;]*darkglass\.nl[^;]*;"
+fi
+[ -n "$SITES" ] || { echo "no nginx site with server_name darkglass.nl found; rerun with DG_SITE_FILE=/etc/nginx/sites-available/<site>"; exit 1; }
 STAMP=$(date +%Y%m%d-%H%M%S)
 CHANGED=()
 for f in $SITES; do
   if grep -qF "$INCLUDE_LINE" "$f"; then echo "already included in $f"; continue; fi
   cp -p "$f" "$f.before-crash-$STAMP"
   # after every server_name line that names darkglass.nl
-  sed -i -E "/server_name[^;]*darkglass\.nl[^;]*;/a\\    $INCLUDE_LINE" "$f"
+  sed -i -E "/$SERVER_NAME_RE/a\\    $INCLUDE_LINE" "$f"
   CHANGED+=("$f")
   echo "added the include to $f (backup $f.before-crash-$STAMP)"
 done
