@@ -340,7 +340,8 @@ public final class dt {
                     }
                     dt.this.D();
                 }
-                Object object = dt.this.d.a(f4, f5, dt.this.b(a3), dt.this.j());
+                // A press inside an open window belongs to that window, not to the dock tabs drawn under it.
+                Object object = WindowOcclusion.covers(dt.this, f4, f5, a3) ? (Object)aq.b.c.a : dt.this.d.a(f4, f5, dt.this.b(a3), dt.this.j());
                 Object object3 = dt.this.i() && !dt.this.d.d() && object instanceof aq.b.d ? (aq.b)aq.b.c.a : object;
                 if (object3 instanceof aq.b.d) {
                     dt.this.x();
