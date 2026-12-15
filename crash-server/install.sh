@@ -29,10 +29,13 @@ curl -fsS http://127.0.0.1:8787/api/crash >/dev/null && echo "receiver is up on 
 echo "== admin password"
 if [ ! -s "$HTPASSWD" ]; then
   PASS="${DG_ADMIN_PASS:-}"
-  if [ -z "$PASS" ]; then
-    read -r -s -p "Password for $ADMIN_USER on https://darkglass.nl/crash-admin/: " PASS; echo
+  if [ -z "$PASS" ] && [ -t 0 ]; then
+    read -r -s -p "Password for $ADMIN_USER on https://darkglass.nl/crash-admin/ (empty = generate one): " PASS; echo
   fi
-  [ -n "$PASS" ] || { echo "no password given"; exit 1; }
+  if [ -z "$PASS" ]; then
+    PASS=$(openssl rand -base64 18 | tr -d '/+=' | cut -c1-20)
+    echo "GENERATED ADMIN PASSWORD: $PASS"
+  fi
   printf '%s:%s\n' "$ADMIN_USER" "$(openssl passwd -apr1 "$PASS")" > "$HTPASSWD"
   chown root:www-data "$HTPASSWD" 2>/dev/null || true
   chmod 640 "$HTPASSWD"
