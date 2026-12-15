@@ -7,7 +7,7 @@ converted art is kept in this repository: run them on your own `.mod` files.
 | Script | Mod | What it writes (under `baked/`) |
 |---|---|---|
 | `convert_hd_items.py` | HD items DW (Verdep) | `ui/icons/item/<wireId>.png` for the 586 items MonMMO has (PokeMMO and MonMMO share item wire ids). 48x48; every screen fits icons into a fixed box. |
-| `convert_better_shiny.py` | Better Shiny Mod + aura (zDaarkraai) | `ui/battle/species/<stem>-anim-shinyaura.png` + `shinyAnim` entries in `species/index.json` (animated aura on shiny fronts), shiny front/back stills, Gen 1-4 `sprites/4/shiny/<sheet>.png` and Gen 5 `sprites/followers-mod/<10000+dex>.png` followers. |
+| `convert_better_shiny.py` | Better Shiny Mod + aura (zDaarkraai) | `ui/battle/species/<stem>-anim-shinyaura.png` + `shinyAnim` / `backShinyAnim` entries in `species/index.json` (animated aura on shiny fronts and backs), shiny front/back stills, Gen 1-4 `sprites/4/shiny/<sheet>.png` and Gen 5 `sprites/followers-mod/<10000+dex>.png` followers. |
 
 ```
 python3 build/mods/convert_hd_items.py  "<mod>" <game>/baked/ui/items.json out/hd
@@ -21,8 +21,10 @@ python3 build/mods/pack_parts.py out/shiny dist/better-shiny better-shiny "Bette
 `species/index.json` changed since conversion (re-convert after a re-bake).
 
 Client facts the converters rely on (decompiled `z/b/d`, `z/b/x`, `z/b/cz`, `ab/ef`):
-* a shiny battler plays `shinyAnim` only if the record also has an idle `anim`;
-  a shiny back anim needs a normal `backAnim`, which no baked species has, so backs get a still.
+* a shiny battler plays `shinyAnim` only if the record also has an idle `anim`,
+  and `backShinyAnim` only with a normal `backAnim` (`z/b/d.a(e, shiny, back)`). No baked
+  species has a `backAnim` and 32 have no front `anim`, so the converter adds a one-cell
+  strip of the normal still there: normal battlers draw exactly as before, shiny ones animate.
 * placement uses each image's own opaque bounds; size is `opaqueH / cellH` for
   `platinum` fronts (so those cells are padded to 80 px, the DS canvas) and
   `opaqueH / 80` for `bw` backs.
