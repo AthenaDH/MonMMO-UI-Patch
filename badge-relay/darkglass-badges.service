@@ -1,0 +1,23 @@
+[Unit]
+Description=Dark Glass badge relay (darkglass.nl/api/badges)
+After=network.target
+
+[Service]
+Type=simple
+User=darkglass-badges
+Group=darkglass-badges
+Environment=DG_BADGE_DATA=/var/lib/darkglass-badges
+Environment=DG_BADGE_BIND=127.0.0.1:8788
+Environment=DG_BADGE_DAYS=30
+Environment=DG_BADGE_PER_IP=120
+ExecStart=/usr/bin/python3 /opt/darkglass-badges/badge_relay.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/darkglass-badges
+
+[Install]
+WantedBy=multi-user.target

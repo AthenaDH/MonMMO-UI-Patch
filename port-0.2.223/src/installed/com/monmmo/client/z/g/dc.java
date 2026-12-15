@@ -595,6 +595,7 @@ public final class dc {
         }
         partyHitRows.clear();
         if (bl2) {
+            dc.publishOwnBadges(bi2);
             // Each Link Party member gets a little window of their own under the trainer bar:
             // avatar, name, leader star / offline on top, and every Pokemon in its own slot below.
             float cardH = MEMBER_CARD_H * f12;
@@ -679,6 +680,7 @@ public final class dc {
                     if (star == null) continue;
                     l2.a(star, tx + 1.0f, ty + tile - f47 - 1.0f, f47, f47, bl11 ? new Color(1.0f, 0.85f, 0.41f, 0.55f) : color8);
                 }
+                dc.drawMemberBadges(l2, m2, com.monmmo.darkglass.BadgeRelay.get(c2.a()), card.a() + 9.0f * f12 + 6.0f * (tile + tileGap) + 6.0f * f12, card.f() - 9.0f * f12, ty, tile, f12, color9, color10, color11);
             }
         }
         HudLayout.drawControls((l)l2, (String)"trainer");
@@ -702,6 +704,85 @@ public final class dc {
             EncounterTracker.renderBattleToggleBar((l)l2, (float)this.j().H(), (float)orthographicCamera.viewportWidth, (float)orthographicCamera.viewportHeight, (float)lastPointerX, (float)lastPointerY);
         }
         l2.a(shapeRenderer, spriteBatch, orthographicCamera);
+    }
+
+    private static long lastBadgePublish;
+
+    /** Shares this player's badges (one bitmask per region) with Dark Glass party members through darkglass.nl. */
+    private static void publishOwnBadges(bi bi2) {
+        long now = System.currentTimeMillis();
+        if (now - lastBadgePublish < 5000L) {
+            return;
+        }
+        lastBadgePublish = now;
+        try {
+            long self = -1L;
+            for (Object o : bi2.c()) {
+                if (o instanceof bi.c && ((bi.c)o).f()) {
+                    self = ((bi.c)o).a();
+                    break;
+                }
+            }
+            an an2 = dc.resolveHudTrainer();
+            if (self <= 0L || an2 == null) {
+                return;
+            }
+            int[] masks = new int[com.monmmo.darkglass.BadgeRelay.REGIONS];
+            for (int r = 0; r < masks.length; ++r) {
+                List list = an2.h(r);
+                if (list == null) continue;
+                for (int i = 0; i < list.size() && i < 31; ++i) {
+                    if (Boolean.TRUE.equals(list.get(i))) {
+                        masks[r] |= 1 << i;
+                    }
+                }
+            }
+            com.monmmo.darkglass.BadgeRelay.publish(self, an2.c(), masks);
+        }
+        catch (Throwable throwable) {
+        }
+    }
+
+    /**
+     * A party member's badges, right of their team: their current region's 8 (Johto: its 8 over Kanto's 8).
+     * Nothing when the member has no Dark Glass (the game server does not send other players' badges).
+     */
+    private static void drawMemberBadges(l l2, m m2, int[] data, float x0, float x1, float y, float h, float f12, Color dim, Color slotFill, Color slotEdge) {
+        if (data == null) {
+            return;
+        }
+        int region = data[0] >= 0 && data[0] < com.monmmo.darkglass.BadgeRelay.REGIONS ? data[0] : 0;
+        int rows = region == 4 ? 2 : 1;
+        float gap = 2.0f * f12;
+        float size = Math.min((h - (float)(rows - 1) * gap) / (float)rows, (x1 - x0 - 7.0f * gap) / 8.0f);
+        if (size < 6.0f) {
+            return;
+        }
+        float rowsH = (float)rows * size + (float)(rows - 1) * gap;
+        for (int row = 0; row < rows; ++row) {
+            // Johto: top row Johto, bottom row Kanto (indexes 8-15 of Johto's list, like the trainer bar).
+            float by = y + (h - rowsH) * 0.5f + (float)(rows - 1 - row) * (size + gap);
+            for (int i = 0; i < 8; ++i) {
+                int idx = row * 8 + i;
+                float bx = x1 - 8.0f * size - 7.0f * gap + (float)i * (size + gap);
+                boolean got = com.monmmo.darkglass.BadgeRelay.earned(data, region, idx);
+                Texture texture = null;
+                try {
+                    texture = m2 != null ? m2.b(region, idx) : null;
+                }
+                catch (Throwable throwable) {
+                }
+                if (texture != null) {
+                    if (got) {
+                        l2.b(texture, bx, by, size, size);
+                    } else {
+                        l2.a(new TextureRegion(texture), bx, by, size, size, dim);
+                    }
+                } else {
+                    l2.a(got ? new Color(1.0f, 0.855f, 0.408f, 0.95f) : slotFill, slotEdge, bx, by, size, size, 3.0f, 0.6f);
+                }
+            }
+        }
     }
 
     private static final float MEMBER_CARD_H = 52.0f;
