@@ -71,3 +71,17 @@ src/
 !src/com/monmmo/client/z/b/al.java
 !src/com/monmmo/client/z/b/cw.java
 !src/com/monmmo/client/z/b/cx.java
+
+# Local folders (organized 2026-12-12), never commit
+Patcher/
+PRIVATE - do not publish/
+Mods/
+Backgrounds/
+Launcher/
+Reference/
+Archive/
+HD-Battle-Server/
+MODS/
+
+# Crash receiver admin login (local only)
+crash-server/crash-admin-login.txt
