@@ -587,7 +587,7 @@ namespace MonMMOPatcher
     {
         public const string JarPrefix = "MonMMO-DarkGlass-";
         /// <summary>The patch version this patcher installs. The Dark Glass Updater compares it with darkglass.nl/latest.json.</summary>
-        public const string PatchVersion = "1.6.3";
+        public const string PatchVersion = "1.6.4";
         public const string VersionFile = "MonMMO-DarkGlass.version";
 
         public static readonly ClientPart[] Parts =
@@ -611,6 +611,9 @@ namespace MonMMOPatcher
                 Jars = new[] { "MonMMO-DarkGlass-Minimap1.jar", "MonMMO-DarkGlass-Minimap2.jar" }
             },
         };
+
+        /// <summary>Stand-alone hot-fix jars from earlier builds, now folded into the HUD jar. Deleted on every classpath sync.</summary>
+        public static readonly string[] ObsoleteJars = { "MonMMO-DarkGlass-MinimapFix.jar" };
 
         /// <summary>Every jar in classpath order (Dark Glass jars must come before the client's own).</summary>
         public static IEnumerable<string> AllJars { get { return Parts.SelectMany(p => p.Jars); } }
@@ -740,6 +743,15 @@ namespace MonMMOPatcher
         {
             string cfgPath = Path.Combine(appDir, "MonMMO.cfg");
             string bakPath = Path.Combine(appDir, "MonMMO.cfg.bak");
+            foreach (string jar in ObsoleteJars)
+            {
+                string p = Path.Combine(appDir, jar);
+                if (File.Exists(p))
+                {
+                    File.Delete(p);
+                    log("Removed the old " + jar + ".");
+                }
+            }
             string[] lines = File.ReadAllLines(cfgPath, Encoding.UTF8);
             List<string> clean = lines.Where(l => l.IndexOf(JarPrefix, StringComparison.OrdinalIgnoreCase) < 0).ToList();
 
