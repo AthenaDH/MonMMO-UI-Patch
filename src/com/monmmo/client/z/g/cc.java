@@ -141,6 +141,7 @@ public final class cc {
     private float partyStartTop;
     private float partyCustomH = -1.0f;
     private boolean partySizeLoaded;
+    private com.monmmo.client.z.l.a footerRect;
 
     public cc(jc jc2, m m2, bs bs2, bt.a a2, ej ej2, db db2) {
         Intrinsics.checkNotNullParameter((Object)jc2, (String)"");
@@ -222,13 +223,25 @@ public final class cc {
                 com.monmmo.client.z.l.a a5 = a4;
                 float f = n;
                 float f2 = a3.d() - (float)n2;
+                // The footer's gear (Party & followers settings) sits inside the bottom resize strip:
+                // test it first, or the click starts a resize and the settings never open.
+                com.monmmo.client.z.l.a gear = cc.this.o;
+                com.monmmo.client.z.l.a foot = cc.this.footerRect;
+                float edge = cc.this.i.D();
+                boolean onFooter = foot != null && f >= foot.a() && f <= foot.f() && f2 <= foot.e() && f2 >= foot.b() + edge;
+                if (cc.this.f() != null && n4 == 0 && ((gear != null && gear.a(f, f2)) || onFooter)) {
+                    cc.this.p.g();
+                    cc.this.f().invoke();
+                    return true;
+                }
                 float f3 = cc.this.i.D();
                 if (f2 >= a5.b() - f3 && f2 <= a5.e() + f3) {
                     boolean bl;
                     boolean bl2 = f >= a5.a() - f3 && f <= a5.a() + f3;
                     boolean bl3 = bl = f >= a5.f() - f3 && f <= a5.f() + f3;
                     // The bottom strip (padding + the grabber bar drawn in it) resizes the height, not just the 1-2 px edge.
-                    float bottomZone = Math.max(f3, cc.this.i.d() + cc.this.z());
+                    // With the followers footer shown, only the panel's bottom edge resizes (the footer row is a button).
+                    float bottomZone = cc.this.f() != null ? f3 : Math.max(f3, cc.this.i.d() + cc.this.z());
                     boolean onBottom = f >= a5.a() - f3 && f <= a5.f() + f3 && f2 >= a5.b() - f3 && f2 <= a5.b() + bottomZone;
                     if ((bl2 || bl || onBottom) && !HudLayout.isPinned("party")) {
                         if (onBottom && !HudLayout.hasPosition("party")) {
@@ -1206,6 +1219,7 @@ public final class cc {
         this.w = null;
         this.x = null;
         this.o = null;
+        this.footerRect = null;
         this.E = CollectionsKt.emptyList();
         this.H = false;
         this.p.g();
@@ -1233,6 +1247,7 @@ public final class cc {
             this.u = l2;
         }
         l l3 = l2;
+        this.footerRect = null;
         com.monmmo.client.z.l.a a2 = new com.monmmo.client.z.l.a(0.0f, 0.0f, orthographicCamera.viewportWidth, orthographicCamera.viewportHeight);
         if (this.y) {
             this.x = a2;
@@ -1496,6 +1511,7 @@ public final class cc {
 
     private final void a(l l2, aw aw2, com.monmmo.client.z.l.a a2, float f2) {
         com.monmmo.client.z.l.a a3;
+        this.footerRect = a2;
         l2.b(aw2.a(0.0f, 0.0f, 0.0f, 0.45f), a2.a(), a2.e() - 1.0f, a2.c(), 1.0f);
         float f3 = this.a(2.0f);
         float f4 = RangesKt.coerceAtLeast((float)(a2.d() - f3 * 2.0f), (float)0.0f);
@@ -1516,6 +1532,7 @@ public final class cc {
     private final void b(l l2, com.monmmo.client.z.l.a a2, com.monmmo.client.z.l.a a3) {
         boolean bl;
         com.monmmo.client.z.l.a a4;
+        this.footerRect = a3;
         com.monmmo.client.z.l.a a5 = bh.a(bh.a, a2, a3.e(), this.i, 0.0f, 8, null);
         l2.b(this.v.a(this.i, this.i.l()), a5.a(), a5.b(), a5.c(), a5.d());
         float f2 = this.a(2.0f);
@@ -1617,9 +1634,6 @@ public final class cc {
         if (jd3.s()) {
             fi.a.a(l2, monTex, f3, f4, iconSize, iconSize);
         }
-        if (jd3.j() != 0 && !jd3.q()) {
-            this.a(l2, jd3.j(), f3, f4, iconSize);
-        }
 
         float contentX = f3 + iconSize + this.a(10.0f);
         float contentRight = a2.f() - this.a(11.0f);
@@ -1634,15 +1648,21 @@ public final class cc {
             l2.a(this.d.g(), eggName, contentX, a2.b() + (a2.d() + topCap) / 2.0f, topScale);
             return;
         }
-        // Rows, top to bottom: name + Lv, (tall plates only) badge + HP text, HP bar.
-        // Short plates put the HP text beside the bar and the Following/status pill on the name row,
-        // so no two rows can overlap however small the plate is.
+        // Rows, top to bottom: name + Lv, (tall plates only) badge + held item + EXP to next level,
+        // HP bar with the HP text beside it, then a thin EXP bar. Short plates put the pill and the
+        // held item on the name row, so no two rows can overlap however small the plate is.
+        float expH = this.a(3.0f);
+        float expY = a2.b() + padY;
         float barH = this.a(6.5f);
-        float barY = a2.b() + padY + this.a(1.0f);
+        float barY = expY + expH + this.a(2.0f);
         float pillScale = subScale * 0.85f;
         float pillH = l2.b(pillScale) + this.a(6.0f);
         float rowGap = this.a(3.0f);
         boolean tall = topY - topCap - rowGap >= barY + barH + rowGap + pillH;
+        int itemId = jd3.j();
+        float slotSz = tall ? pillH + this.a(4.0f) : RangesKt.coerceAtLeast((float)(topCap + this.a(4.0f)), (float)8.0f);
+        float slotW = itemId != 0 ? slotSz + this.a(5.0f) : 0.0f;
+        int[] expInfo = this.expToNext(jd3);
         String lvStr = "Lv." + jd3.g();
         float lvW = l2.a(lvStr, subScale) + this.a(6.0f);
         int n2 = this.c.c(jd3);
@@ -1657,7 +1677,7 @@ public final class cc {
         }
         String pillStr = statusStr != null ? statusStr : (isLead ? "Following" : null);
         float pillW = pillStr != null ? l2.a(pillStr, pillScale) + this.a(10.0f) : 0.0f;
-        float nameRoom = RangesKt.coerceAtLeast((float)(contentW - lvW - genderW), (float)20.0f);
+        float nameRoom = RangesKt.coerceAtLeast((float)(contentW - lvW - genderW - (tall ? 0.0f : slotW)), (float)20.0f);
         String fullName = this.c.a(jd3);
         boolean pillOnNameRow = false;
         if (pillStr != null && !tall) {
@@ -1678,28 +1698,108 @@ public final class cc {
         }
         l2.b(this.d.h(), lvStr, contentRight, topY - (topCap - subCap) * 0.5f, subScale);
 
-        Integer maxHpObj = this.c.f(jd3);
-        String hpText = maxHpObj != null && maxHpObj > 0 ? jd3.h() + " / " + maxHpObj : jd3.h() + " / ?";
-        float hpTextW = l2.a(hpText, subScale);
+        float rowY = barY + barH + rowGap;
+        float afterPill = tall ? contentX : genderX + genderW - this.a(4.0f) + this.a(5.0f);
         if (pillStr != null && (tall || pillOnNameRow)) {
-            float px = pillOnNameRow ? genderX + genderW - this.a(4.0f) + this.a(5.0f) : contentX;
-            float py = pillOnNameRow ? topY - topCap * 0.5f - pillH * 0.5f : barY + barH + rowGap;
+            float px = pillOnNameRow ? afterPill : contentX;
+            float py = pillOnNameRow ? topY - topCap * 0.5f - pillH * 0.5f : rowY;
             boolean status = statusStr != null;
             Color pf = status ? this.v.a(0.976f, 0.502f, 0.576f, 0.25f) : this.v.a(0.180f, 0.140f, 0.320f, 0.85f);
             Color pb = status ? this.v.a(0.976f, 0.502f, 0.576f, 0.85f) : this.v.a(0.741f, 0.604f, 1.000f, 0.75f);
             l2.a(pf, pb, px, py, pillW, pillH, pillH / 2.0f, 1.0f);
             l2.a(status ? this.d.g() : this.d.i(), pillStr, px + this.a(5.0f), py + (pillH + l2.b(pillScale)) * 0.5f, pillScale);
+            afterPill = px + pillW + this.a(5.0f);
         }
-        float barW;
-        if (tall) {
-            l2.b(this.d.h(), hpText, contentRight, barY + barH + rowGap + (pillH + subCap) * 0.5f, subScale);
-            barW = RangesKt.coerceAtLeast((float)(contentRight - contentX), (float)36.0f);
-        } else {
-            l2.b(this.d.h(), hpText, contentRight, barY + barH * 0.5f + subCap * 0.5f, subScale);
-            barW = RangesKt.coerceAtLeast((float)(contentRight - contentX - hpTextW - this.a(8.0f)), (float)36.0f);
+        // Held item: its own framed slot, never over the sprite.
+        float rowLeftEnd = tall ? (pillStr != null ? afterPill : contentX) : 0.0f;
+        if (itemId != 0) {
+            float sx;
+            float sy;
+            if (tall) {
+                sx = rowLeftEnd;
+                sy = rowY + (pillH - slotSz) * 0.5f;
+                rowLeftEnd = sx + slotW;
+            } else {
+                sx = contentRight - lvW - slotSz - this.a(2.0f);
+                sy = topY - topCap * 0.5f - slotSz * 0.5f;
+            }
+            this.drawItemSlot(l2, itemId, sx, sy, slotSz);
         }
+        Integer maxHpObj = this.c.f(jd3);
+        String hpText = maxHpObj != null && maxHpObj > 0 ? jd3.h() + " / " + maxHpObj : jd3.h() + " / ?";
+        float hpTextW = l2.a(hpText, subScale);
+        l2.b(this.d.h(), hpText, contentRight, barY + barH * 0.5f + subCap * 0.5f, subScale);
+        float barW = RangesKt.coerceAtLeast((float)(contentRight - contentX - hpTextW - this.a(8.0f)), (float)36.0f);
         com.monmmo.client.z.l.a barRect = new com.monmmo.client.z.l.a(contentX, barY, barW, barH);
         this.a(l2, barRect, jd3.h(), maxHpObj);
+        // EXP bar under the HP bar, and (tall plates) how much EXP the next level still needs.
+        float expF = expInfo != null ? expInfo[1] / 1000.0f : 0.0f;
+        l2.a(this.v.a(0.165f, 0.188f, 0.290f, 0.92f), contentX, expY, barW, expH, expH / 2.0f);
+        if (expF > 0.0f) {
+            l2.a(this.v.a(0.247f, 0.780f, 0.961f, 1.0f), contentX, expY, Math.max(expH, barW * Math.min(1.0f, expF)), expH, expH / 2.0f);
+        }
+        if (tall && expInfo != null) {
+            String expStr = expInfo[0] < 0 ? "Max level" : this.fmtInt(expInfo[0]) + " EXP to Lv." + (jd3.g() + 1);
+            float expScale = pillScale;
+            float room = contentRight - rowLeftEnd - this.a(4.0f);
+            if (l2.a(expStr, expScale) > room && expInfo[0] >= 0) {
+                expStr = this.fmtInt(expInfo[0]) + " to Lv." + (jd3.g() + 1);
+            }
+            if (l2.a(expStr, expScale) > room && expInfo[0] >= 0) {
+                expStr = this.fmtInt(expInfo[0]);
+            }
+            if (l2.a(expStr, expScale) <= room) {
+                l2.b(this.v.a(0.560f, 0.840f, 0.980f, 0.95f), expStr, contentRight, rowY + (pillH + l2.b(expScale)) * 0.5f, expScale);
+            }
+        }
+    }
+
+    /** {EXP still needed for the next level (-1 at the level cap), progress through this level in 1/1000}, or null if unknown. */
+    private final int[] expToNext(jd jd2) {
+        int level = jd2.g();
+        if (level >= 100) {
+            return new int[]{-1, 1000};
+        }
+        try {
+            com.monmmo.client.ab.fc table = this.c.e();
+            if (table == null) {
+                return null;
+            }
+            int exp = jd2.k();
+            // the growth table may be indexed from level 0 or 1: take the pair that brackets our exp
+            int[] offs = new int[]{1, 0, 2};
+            for (int off : offs) {
+                Integer lo = table.a(jd2.d(), level + off - 1);
+                Integer hi = table.a(jd2.d(), level + off);
+                if (lo != null && hi != null && hi > lo && exp >= lo && exp < hi) {
+                    return new int[]{hi - exp, (int)(1000L * (long)(exp - lo) / (long)(hi - lo))};
+                }
+            }
+        }
+        catch (Throwable t) {
+            // unknown species/growth: just leave the EXP row out
+        }
+        return null;
+    }
+
+    private final String fmtInt(int n) {
+        return String.format(java.util.Locale.ROOT, "%,d", n);
+    }
+
+    private final void drawItemSlot(l l2, int itemId, float x, float y, float sz) {
+        float r = RangesKt.coerceAtMost((float)this.a(4.0f), (float)(sz * 0.3f));
+        l2.a(this.v.a(0.110f, 0.125f, 0.220f, 0.92f), this.v.a(0.620f, 0.560f, 0.860f, 0.80f), x, y, sz, sz, r, 1.0f);
+        Texture tex = this.c.l(itemId);
+        if (tex == null) {
+            tex = this.c.d().b("party/marker-item");
+        }
+        float pad = RangesKt.coerceAtLeast((float)(sz * 0.08f), (float)1.0f);
+        if (tex != null) {
+            l2.a(tex, x + pad, y + pad, sz - pad * 2.0f, sz - pad * 2.0f);
+        } else {
+            float f = sz * 0.4f;
+            l2.b(this.v.a(this.d.i().r, this.d.i().g, this.d.i().b, this.d.i().a), x + (sz - f) / 2.0f, y + (sz - f) / 2.0f, f, f);
+        }
     }
 
     private final void a(l l2, int n, float f2, float f3, float f4) {
