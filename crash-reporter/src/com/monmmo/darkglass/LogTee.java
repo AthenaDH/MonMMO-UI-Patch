@@ -26,6 +26,8 @@ final class LogTee extends OutputStream {
     static File latest, previous;
 
     private final OutputStream target;
+    /** Another tee (e.g. DarkGlassSafety) may sit between two of ours: only the outermost one records. */
+    private static final ThreadLocal<int[]> depth = ThreadLocal.withInitial(() -> new int[1]);
 
     private LogTee(OutputStream target) {
         this.target = target;
@@ -84,10 +86,13 @@ final class LogTee extends OutputStream {
 
     @Override
     public void write(byte[] b, int off, int len) throws IOException {
+        int[] d = depth.get();
+        d[0]++;
         try {
             target.write(b, off, len);
         } finally {
-            record(b, off, len);
+            d[0]--;
+            if (d[0] == 0) record(b, off, len);
         }
     }
 
