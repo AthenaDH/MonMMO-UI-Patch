@@ -1,0 +1,5 @@
+# Known-dead references: reached only from client nested classes that nothing in client 0.2.223 references.
+# s$h (drag-mode handling) and ax$c are unreferenced; our s/ax were rewritten with different private members.
+com/monmmo/client/z/b/ax.b(Lcom/monmmo/client/z/b/ax$b;FFLcom/badlogic/gdx/graphics/g2d/SpriteBatch;Lcom/badlogic/gdx/graphics/Texture;Lcom/badlogic/gdx/graphics/Color;FFFF)V
+com/monmmo/client/z/s.LLcom/monmmo/client/z/s$c;
+com/monmmo/client/z/s.a(Lcom/monmmo/client/z/s$c;Lcom/monmmo/client/z/l/a;FF)Z
