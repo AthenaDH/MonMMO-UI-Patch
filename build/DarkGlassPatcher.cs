@@ -615,6 +615,16 @@ namespace MonMMOPatcher
         /// <summary>Stand-alone hot-fix jars from earlier builds, now folded into the HUD jar. Deleted on every classpath sync.</summary>
         public static readonly string[] ObsoleteJars = { "MonMMO-DarkGlass-MinimapFix.jar" };
 
+        /// <summary>
+        /// The crash reporter's entry point inside the HUD jar. While the HUD is installed MonMMO.cfg starts this
+        /// class; it logs the game's output, runs the game's own main (passed as -Ddarkglass.main) and asks the
+        /// player what they were doing when the game crashes. JVM crash files go to darkglass\crashes.
+        /// </summary>
+        public const string CrashMain = "com.monmmo.darkglass.CrashBoot";
+        public const string GameMain = "com.monmmo.client.DesktopLauncherKt";
+        private const string CrashMainOption = "java-options=-Ddarkglass.main=";
+        private const string CrashErrorFileOption = "java-options=-XX:ErrorFile=$ROOTDIR\\darkglass\\crashes\\hs_err_pid%p.log";
+
         /// <summary>Every jar in classpath order (Dark Glass jars must come before the client's own).</summary>
         public static IEnumerable<string> AllJars { get { return Parts.SelectMany(p => p.Jars); } }
 
@@ -754,6 +764,7 @@ namespace MonMMOPatcher
             }
             string[] lines = File.ReadAllLines(cfgPath, Encoding.UTF8);
             List<string> clean = lines.Where(l => l.IndexOf(JarPrefix, StringComparison.OrdinalIgnoreCase) < 0).ToList();
+            UnhookCrashReporter(clean);
 
             if (!File.Exists(bakPath))
             {
@@ -770,6 +781,12 @@ namespace MonMMOPatcher
                 at = app < 0 ? 0 : app + 1;
             }
             clean.InsertRange(at, wanted);
+            string hud = Path.Combine(appDir, "MonMMO-DarkGlass-Patch.jar");
+            if (HasCrashReporter(hud))
+            {
+                HookCrashReporter(clean);
+                log("The crash reporter starts with the game (logs in darkglass\\logs).");
+            }
             File.WriteAllLines(cfgPath, clean.ToArray(), new UTF8Encoding(false));
             string versionPath = Path.Combine(appDir, VersionFile);
             if (File.Exists(Path.Combine(appDir, "MonMMO-DarkGlass-Patch.jar"))) File.WriteAllText(versionPath, PatchVersion + Environment.NewLine);
@@ -777,6 +794,62 @@ namespace MonMMOPatcher
             log(wanted.Count == 0
                 ? "MonMMO.cfg is back to the original classpath."
                 : "MonMMO.cfg now loads " + wanted.Count + " Dark Glass jar(s).");
+        }
+
+        /// <summary>True when the HUD jar carries the crash reporter (older jars do not: never point the cfg at a missing class).</summary>
+        private static bool HasCrashReporter(string jar)
+        {
+            if (!File.Exists(jar)) return false;
+            try
+            {
+                using (ZipArchive z = ZipFile.OpenRead(jar))
+                {
+                    return z.GetEntry(CrashMain.Replace('.', '/') + ".class") != null;
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Puts the game's own main class back and drops the crash reporter's java-options.</summary>
+        private static void UnhookCrashReporter(List<string> cfg)
+        {
+            string realMain = null;
+            foreach (string l in cfg)
+            {
+                if (l.StartsWith(CrashMainOption, StringComparison.OrdinalIgnoreCase)) realMain = l.Substring(CrashMainOption.Length).Trim();
+            }
+            cfg.RemoveAll(l => l.StartsWith(CrashMainOption, StringComparison.OrdinalIgnoreCase)
+                            || l.Equals(CrashErrorFileOption, StringComparison.OrdinalIgnoreCase));
+            int mi = cfg.FindIndex(l => l.StartsWith("app.mainclass=", StringComparison.OrdinalIgnoreCase));
+            if (mi >= 0 && cfg[mi].Substring("app.mainclass=".Length).Trim() == CrashMain)
+            {
+                cfg[mi] = "app.mainclass=" + (string.IsNullOrEmpty(realMain) ? GameMain : realMain);
+            }
+        }
+
+        /// <summary>Starts the game through the crash reporter (call on a cfg that UnhookCrashReporter cleaned).</summary>
+        private static void HookCrashReporter(List<string> cfg)
+        {
+            int mi = cfg.FindIndex(l => l.StartsWith("app.mainclass=", StringComparison.OrdinalIgnoreCase));
+            string realMain = mi >= 0 ? cfg[mi].Substring("app.mainclass=".Length).Trim() : GameMain;
+            if (mi >= 0) cfg[mi] = "app.mainclass=" + CrashMain;
+            else
+            {
+                int app = cfg.FindIndex(l => l.Trim().Equals("[Application]", StringComparison.OrdinalIgnoreCase));
+                cfg.Insert(app < 0 ? 0 : app + 1, "app.mainclass=" + CrashMain);
+            }
+            int jo = cfg.FindIndex(l => l.Trim().Equals("[JavaOptions]", StringComparison.OrdinalIgnoreCase));
+            if (jo < 0)
+            {
+                cfg.Add("");
+                cfg.Add("[JavaOptions]");
+                jo = cfg.Count - 1;
+            }
+            cfg.Insert(jo + 1, CrashMainOption + realMain);
+            cfg.Insert(jo + 2, CrashErrorFileOption);
         }
     }
 
