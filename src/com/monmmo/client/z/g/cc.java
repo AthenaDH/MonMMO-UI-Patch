@@ -1146,6 +1146,15 @@ public final class cc {
             return null;
         }
         com.monmmo.client.z.l.a a4 = a3;
+        if (this.partyCustomH > 0.0f && !this.b.b().isEmpty()) {
+            // A height the player dragged out wins over the automatic gap-fitting (which avoids the minimap,
+            // encounters and tracker widgets): keep the fitted top edge and let the panel run down to that height.
+            float wantH = Math.min(this.c(a2).d(), a2.d() - 30.0f);
+            if (a4.d() < wantH) {
+                float top = Math.min(a2.d() - 22.0f, Math.max(a4.e(), wantH + 8.0f));
+                a4 = new com.monmmo.client.z.l.a(a4.a(), top - wantH, a4.c(), wantH);
+            }
+        }
         this.x = a2;
         a4 = HudLayout.place("party", a4, a2.c(), a2.d());
         this.w = a4;
