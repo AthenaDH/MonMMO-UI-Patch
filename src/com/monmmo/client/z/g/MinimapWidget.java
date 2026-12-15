@@ -212,6 +212,31 @@ public final class MinimapWidget {
         return resolveAssetTables();
     }
 
+    private static volatile boolean hidden;
+    private static boolean hiddenLoaded;
+
+    /** G hotkey: hide or show the minimap (with its encounters drawer); remembered between sessions. */
+    public static void toggleHidden() {
+        loadHidden();
+        hidden = !hidden;
+        Preferences p = trainerPreferences();
+        if (p != null) {
+            p.putBoolean("minimap.hidden", hidden);
+            p.flush();
+        }
+        if (hidden) {
+            clearActiveBounds();
+        }
+    }
+
+    private static void loadHidden() {
+        if (!hiddenLoaded && Gdx.app != null) {
+            hiddenLoaded = true;
+            Preferences p = trainerPreferences();
+            hidden = p != null && p.getBoolean("minimap.hidden", false);
+        }
+    }
+
     public static com.monmmo.client.z.l.a activeBounds() {
         return activeBounds;
     }
@@ -450,6 +475,11 @@ public final class MinimapWidget {
 
     public void render(l l2, da.b readout, db style, float viewportWidth, float viewportHeight, com.monmmo.client.z.l.a avoidRect, LocalTime localTime, LocalDate localDate) {
         if (readout == null || readout.c() < 0 || readout.d() < 0 || readout.e() < 0) {
+            clearActiveBounds();
+            return;
+        }
+        loadHidden();
+        if (hidden) {
             clearActiveBounds();
             return;
         }

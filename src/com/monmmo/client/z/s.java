@@ -157,6 +157,7 @@ public final class s {
         this.b = w2;
         this.c = bm2;
         this.d = a2;
+        com.monmmo.client.z.g.HudLayout.registerChat(this);
         this.g = new StringBuilder();
         this.h = new bs();
         this.i = com.monmmo.client.z.h.n.a.a();

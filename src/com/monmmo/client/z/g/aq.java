@@ -65,6 +65,9 @@ public final class aq {
         }
         this.d = boolArr;
         this.e = this.c;
+        // the bottom dock starts open
+        this.h = true;
+        this.i = 1.0f;
         this.g = this.groups.size() == 1 && ((v)this.groups.get(0)).a().size() == 1;
         this.l();
         this.k = SetsKt.emptySet();

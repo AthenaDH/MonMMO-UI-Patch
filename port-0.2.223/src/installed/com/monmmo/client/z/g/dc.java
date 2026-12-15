@@ -366,10 +366,11 @@ public final class dc {
         float f5 = bl ? 22.0f * f2 : 0.0f;
         float f6 = bl && linkPartyHost != null && linkPartyHost.isSelfLeader() ? 14.0f * f2 : 0.0f;
         float f7 = 28.0f * f2;
-        float f8 = bl ? (4.0f + (float)list.size() * 28.0f + (float)Math.max(0, list.size() - 1) * 3.0f + 5.0f) * f2 : 0.0f;
+        float f8 = bl ? ((float)list.size() * (MEMBER_CARD_H + MEMBER_CARD_GAP)) * f2 : 0.0f;
         float f9 = f4 + f8;
         float f10 = RangesKt.coerceIn(f4 - 22.0f * f2, 16.0f * f2, 20.0f * f2);
-        float f11 = 8.0f * f10 + 7.0f * (3.0f * f2);
+        int nb = dc.badgeSlotCount();
+        float f11 = (float)nb * f10 + (float)(nb - 1) * (3.0f * f2);
         float f12 = f4 - 12.0f * f2;
         float f13 = 41.0f * f2 + f12 + Math.max(this.l * f2, 52.0f * f2) + f6 + f11 + (this.m > 0.0f ? 14.0f * f2 + this.m * f2 : 0.0f) + f5;
         if (bl) {
@@ -484,7 +485,8 @@ public final class dc {
         Color color6 = new Color(0.741f, 0.604f, 1.0f, 1.0f);
         Color color7 = this.g.a() != null ? this.i().g() : this.i().h();
         Color color8 = this.g.b() != null ? new Color(1.0f, 0.855f, 0.408f, 1.0f) : this.i().h();
-        l2.a(color3, color4, a4.a(), a4.b(), a4.c(), a4.d(), 12.0f, 1.3f);
+        com.monmmo.client.z.l.a barBg = bl2 ? a2 : a4;
+        l2.a(color3, color4, barBg.a(), barBg.b(), barBg.c(), barBg.d(), 12.0f, 1.3f);
         float f16 = a2.d() - 12.0f * f12;
         com.monmmo.client.z.l.a a5 = new com.monmmo.client.z.l.a(a2.a() + 8.0f * f12, a2.b() + 6.0f * f12, f16, f16);
         l2.a(color5, color6, a5.a(), a5.b(), a5.c(), a5.d(), 8.0f, 1.2f);
@@ -503,7 +505,8 @@ public final class dc {
         }
         f11 = RangesKt.coerceIn(a2.d() - 22.0f * f12, 16.0f * f12, 20.0f * f12);
         f10 = 3.0f * f12;
-        f9 = 8.0f * f11 + 7.0f * f10;
+        int nb = dc.badgeSlotCount();
+        f9 = (float)nb * f11 + (float)(nb - 1) * f10;
         f8 = bl2 ? 22.0f * f12 : 0.0f;
         boolean bl3 = bl2 && bi2.isSelfLeader();
         f7 = bl3 ? 14.0f * f12 : 0.0f;
@@ -537,7 +540,7 @@ public final class dc {
         Color color12 = new Color(0.243f, 0.192f, 0.408f, 0.72f);
         Color color13 = new Color(0.741f, 0.604f, 1.0f, 0.92f);
         int n2 = -1;
-        for (int i2 = 0; i2 < 8; ++i2) {
+        for (int i2 = 0; i2 < nb; ++i2) {
             boolean bl4;
             com.monmmo.client.z.l.a a6;
             f3 = f6 + (float)i2 * (f11 + f10);
@@ -592,107 +595,97 @@ public final class dc {
         }
         partyHitRows.clear();
         if (bl2) {
-            float f28 = a2.b() - 1.5f * f12;
-            l2.b(new Color(0.475f, 0.498f, 0.627f, 0.36f), a4.a() + 10.0f * f12, f28, a4.c() - 20.0f * f12, Math.max(1.0f, 1.0f * f12));
-            f3 = 28.0f * f12;
-            float f29 = 20.0f * f12;
-            float f30 = 20.5f * f12;
-            float f31 = 19.0f * f12;
-            float f32 = 6.0f * f30;
+            // Each Link Party member gets a little window of their own under the trainer bar:
+            // avatar, name, leader star / offline on top, and every Pokemon in its own slot below.
+            float cardH = MEMBER_CARD_H * f12;
+            float cardGap = MEMBER_CARD_GAP * f12;
+            float tile = 22.0f * f12;
+            float tileGap = 3.0f * f12;
+            float av = 18.0f * f12;
             f2 = RangesKt.coerceIn(this.j().H() * 0.94f * f12, 0.62f, 1.35f);
             color2 = new Color(0.145f, 0.165f, 0.285f, 0.92f);
             object = new Color(0.475f, 0.498f, 0.627f, 0.72f);
             color = new Color(0.243f, 0.192f, 0.408f, 0.42f);
             Color color14 = new Color(0.741f, 0.604f, 1.0f, 0.68f);
             Color color15 = this.i().h();
+            Color tileFill = new Color(0.055f, 0.068f, 0.135f, 0.72f);
+            Color tileEdge = new Color(0.34f, 0.375f, 0.52f, 0.55f);
             for (int i3 = 0; i3 < list.size(); ++i3) {
-                Object object4;
-                float f33;
-                float f34;
-                float f35;
-                float f36;
-                float f37;
-                String string5;
-                boolean bl8;
                 bi.c c2 = (bi.c)list.get(i3);
-                float f38 = a2.b() - 4.0f * f12 - (float)(i3 + 1) * f3 - (float)i3 * (3.0f * f12);
-                com.monmmo.client.z.l.a a8 = new com.monmmo.client.z.l.a(a4.a() + 6.0f * f12, f38, a4.c() - 12.0f * f12, f3);
-                partyHitRows.add(new PartyHitRow(c2.a(), a8));
-                boolean bl9 = bl8 = lastPointerX >= 0.0f && a8.a(lastPointerX, lastPointerY);
-                if (bl8) {
-                    l2.a(color, color14, a8.a(), a8.b(), a8.c(), a8.d(), 7.0f, 1.0f);
-                }
-                boolean bl10 = c2.d();
-                float f39 = a4.a() + 10.0f * f12;
-                float f40 = f38 + (f3 - f29) * 0.5f;
-                com.monmmo.client.z.l.a a9 = new com.monmmo.client.z.l.a(f39, f40, f29, f29);
-                l2.a(color2, (Color)(c2.c() ? color8 : object), a9.a(), a9.b(), a9.c(), a9.d(), 6.0f, 1.0f);
+                float cy0 = a2.b() - cardGap - (float)(i3 + 1) * cardH - (float)i3 * cardGap;
+                com.monmmo.client.z.l.a card = new com.monmmo.client.z.l.a(a4.a(), cy0, a4.c(), cardH);
+                partyHitRows.add(new PartyHitRow(c2.a(), card));
+                boolean hot = lastPointerX >= 0.0f && card.a(lastPointerX, lastPointerY);
+                l2.a(hot ? new Color(0.133f, 0.153f, 0.267f, 0.92f) : color3, hot ? color14 : new Color(0.475f, 0.498f, 0.627f, 0.85f), card.a(), card.b(), card.c(), card.d(), 10.0f, 1.2f);
+                boolean online = c2.d();
+                float hx = card.a() + 9.0f * f12;
+                float hy = card.e() - 6.0f * f12 - av;
+                com.monmmo.client.z.l.a a9 = new com.monmmo.client.z.l.a(hx, hy, av, av);
+                l2.a(color2, (Color)(c2.c() ? color8 : object), a9.a(), a9.b(), a9.c(), a9.d(), 5.0f, 1.0f);
                 TextureRegion textureRegion2 = bi2.a(c2);
-                String string6 = string5 = c2.b() != null ? c2.b() : "--";
+                String string5 = c2.b() != null ? c2.b() : "--";
                 if (textureRegion2 != null && textureRegion2.getRegionWidth() > 0 && textureRegion2.getRegionHeight() > 0) {
-                    f37 = Math.max(4.0f, f29 - 3.0f * f12);
-                    f36 = textureRegion2.getRegionWidth();
-                    f35 = textureRegion2.getRegionHeight();
-                    f34 = Math.min(f37 / f36, f37 / f35);
-                    float f41 = f36 * f34;
-                    f33 = f35 * f34;
-                    object4 = bl10 ? Color.WHITE : new Color(0.62f, 0.62f, 0.66f, 0.7f);
-                    l2.a(textureRegion2, f39 + (f29 - f41) * 0.5f, f40 + (f29 - f33) * 0.5f, f41, f33, (Color)object4);
+                    float box = Math.max(4.0f, av - 3.0f * f12);
+                    float k0 = Math.min(box / textureRegion2.getRegionWidth(), box / textureRegion2.getRegionHeight());
+                    float tw = textureRegion2.getRegionWidth() * k0;
+                    float th = textureRegion2.getRegionHeight() * k0;
+                    l2.a(textureRegion2, hx + (av - tw) * 0.5f, hy + (av - th) * 0.5f, tw, th, online ? Color.WHITE : new Color(0.62f, 0.62f, 0.66f, 0.7f));
                 } else {
                     String string7 = string5.length() > 0 ? String.valueOf(Character.toUpperCase(string5.charAt(0))) : "?";
-                    l2.c(bl10 ? color7 : color15, string7, f39 + f29 * 0.5f, dm.a.a(l2, a9, f2 * 0.9f), f2 * 0.9f);
+                    l2.c(online ? color7 : color15, string7, hx + av * 0.5f, dm.a.a(l2, a9, f2 * 0.9f), f2 * 0.9f);
                 }
-                f37 = a4.f() - 10.0f * f12 - f32;
-                f36 = a9.f() + 8.0f * f12;
-                f35 = c2.c() ? 13.0f * f12 : 0.0f;
-                f34 = RangesKt.coerceAtLeast(f37 - 8.0f * f12 - f35 - f36, 32.0f);
-                String string8 = l2.a(string5, f34, f2);
-                f33 = dm.a.a(l2, a8, f2);
-                l2.a(bl10 ? color7 : color15, string8, f36, f33, f2);
+                float nameX = a9.f() + 7.0f * f12;
+                float offW = online ? 0.0f : l2.a("offline", f2 * 0.92f) + 8.0f * f12;
+                float starW = c2.c() ? 15.0f * f12 : 0.0f;
+                float nameRoom = RangesKt.coerceAtLeast(card.f() - 10.0f * f12 - offW - starW - nameX, 32.0f);
+                String string8 = l2.a(string5, nameRoom, f2);
+                float nameY = dm.a.a(l2, a9, f2);
+                l2.a(online ? color7 : color15, string8, nameX, nameY, f2);
                 if (c2.c()) {
-                    float f42 = Math.min(f34, l2.a(string8, f2));
                     float f43 = 11.0f * f12;
-                    dc.drawLeaderStar(l2, f36 + f42 + 4.0f * f12, f38 + (f3 - f43) * 0.5f, f43, color8, f2);
+                    dc.drawLeaderStar(l2, nameX + Math.min(nameRoom, l2.a(string8, f2)) + 4.0f * f12, hy + (av - f43) * 0.5f, f43, color8, f2);
                 }
-                if (!bl10) {
-                    l2.b(color15, "offline", a4.f() - 12.0f * f12, f33, f2 * 0.92f);
-                    continue;
+                if (!online) {
+                    l2.b(color15, "offline", card.f() - 10.0f * f12, nameY, f2 * 0.92f);
                 }
-                object4 = c2.e();
-                if (object4 == null) continue;
-                int n3 = Math.min(6, ((List)object4).size());
-                for (int i4 = 0; i4 < n3; ++i4) {
-                    Object object5;
-                    e.c c3 = (e.c)((List)object4).get(i4);
-                    float f44 = f37 + (float)i4 * f30;
-                    float f45 = f38 + (f3 - f31) * 0.5f;
+                List team = c2.e();
+                int count = team != null ? Math.min(6, team.size()) : 0;
+                float ty = card.b() + 5.0f * f12;
+                for (int i4 = 0; i4 < 6; ++i4) {
+                    float tx = card.a() + 9.0f * f12 + (float)i4 * (tile + tileGap);
+                    if (tx + tile > card.f() - 6.0f * f12) break;
+                    l2.a(tileFill, tileEdge, tx, ty, tile, tile, 5.0f, 0.8f);
+                    if (i4 >= count || !online) continue;
+                    e.c c3 = (e.c)team.get(i4);
                     Texture texture = bi2.resolvePokemonTexture(c3);
                     boolean bl11 = bi2.isPokemonFainted(c3);
+                    float ic = tile - 3.0f * f12;
+                    float ix = tx + (tile - ic) * 0.5f;
+                    float iy = ty + (tile - ic) * 0.5f;
                     if (texture != null) {
                         TextureRegion textureRegion3 = this.pokeIconRegions.get(texture);
                         if (textureRegion3 == null) {
                             textureRegion3 = new TextureRegion(texture);
                             this.pokeIconRegions.put(texture, textureRegion3);
                         }
-                        object5 = bl11 ? new Color(0.58f, 0.58f, 0.64f, 0.56f) : Color.WHITE;
-                        l2.a(textureRegion3, f44, f45, f31, f31, (Color)object5);
+                        l2.a(textureRegion3, ix, iy, ic, ic, bl11 ? new Color(0.58f, 0.58f, 0.64f, 0.56f) : Color.WHITE);
                     } else {
-                        float f46 = Math.max(4.0f, f31 * 0.34f);
-                        l2.b(color10, f44 + (f31 - f46) * 0.5f, f45 + (f31 - f46) * 0.5f, f46, f46);
+                        float f46 = Math.max(4.0f, ic * 0.34f);
+                        l2.b(color10, ix + (ic - f46) * 0.5f, iy + (ic - f46) * 0.5f, f46, f46);
                     }
                     if (!bi2.isPokemonShiny(c3)) continue;
                     float f47 = Math.max(5.0f, 6.5f * f12);
-                    object5 = eg.a.b();
-                    if (object5 == null) continue;
-                    l2.a((TextureRegion)object5, f44, f45 + f31 - f47, f47, f47, bl11 ? new Color(1.0f, 0.85f, 0.41f, 0.55f) : color8);
+                    TextureRegion star = eg.a.b();
+                    if (star == null) continue;
+                    l2.a(star, tx + 1.0f, ty + tile - f47 - 1.0f, f47, f47, bl11 ? new Color(1.0f, 0.85f, 0.41f, 0.55f) : color8);
                 }
             }
         }
         HudLayout.drawControls((l)l2, (String)"trainer");
-        if (n2 >= 0 && n2 < 8) {
+        if (n2 >= 0 && n2 < nb && badgeSlotBounds[n2] != null) {
             com.monmmo.client.z.l.a a10 = badgeSlotBounds[n2];
             boolean bl12 = list2 != null && n2 < list2.size() && Boolean.TRUE.equals(list2.get(n2));
-            String string9 = n < TRAINER_BADGE_NAMES.length ? TRAINER_BADGE_NAMES[n][n2] + " Badge" : "Badge " + (n2 + 1);
+            String string9 = dc.badgeName(n, n2);
             float f48 = RangesKt.coerceIn(this.j().H() * 0.9f, 0.68f, 0.86f);
             float f49 = l2.a(string9, f48) + 14.0f;
             float f50 = l2.a(f48) + 8.0f;
@@ -709,6 +702,34 @@ public final class dc {
             EncounterTracker.renderBattleToggleBar((l)l2, (float)this.j().H(), (float)orthographicCamera.viewportWidth, (float)orthographicCamera.viewportHeight, (float)lastPointerX, (float)lastPointerY);
         }
         l2.a(shapeRenderer, spriteBatch, orthographicCamera);
+    }
+
+    private static final float MEMBER_CARD_H = 52.0f;
+    private static final float MEMBER_CARD_GAP = 6.0f;
+
+    /** Badge slots for the trainer's current region: 8, or 16 for Johto (its 8 + Kanto's 8, as in HGSS). */
+    private static int badgeSlotCount() {
+        try {
+            an an2 = dc.resolveHudTrainer();
+            if (an2 == null) {
+                return 8;
+            }
+            List list = an2.h(an2.c() >= 0 ? an2.c() : 0);
+            return list != null ? RangesKt.coerceIn(list.size(), 8, 16) : 8;
+        }
+        catch (Throwable throwable) {
+            return 8;
+        }
+    }
+
+    private static String badgeName(int region, int idx) {
+        if (region == 4 && idx >= 8 && idx - 8 < TRAINER_BADGE_NAMES[0].length) {
+            return TRAINER_BADGE_NAMES[0][idx - 8] + " Badge";
+        }
+        if (region >= 0 && region < TRAINER_BADGE_NAMES.length && idx < TRAINER_BADGE_NAMES[region].length) {
+            return TRAINER_BADGE_NAMES[region][idx] + " Badge";
+        }
+        return "Badge " + (idx + 1);
     }
 
     public static com.monmmo.client.z.l.a trainerBounds() {
@@ -954,7 +975,7 @@ public final class dc {
 
     static {
         TRAINER_BADGE_NAMES = new String[][]{{"Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth"}, {"Stone", "Knuckle", "Dynamo", "Heat", "Balance", "Feather", "Mind", "Rain"}, {"Trio", "Basic", "Insect", "Bolt", "Quake", "Jet", "Freeze", "Legend"}, {"Coal", "Forest", "Cobble", "Fen", "Relic", "Mine", "Icicle", "Beacon"}, {"Zephyr", "Hive", "Plain", "Fog", "Storm", "Mineral", "Glacier", "Rising"}};
-        badgeSlotBounds = new com.monmmo.client.z.l.a[8];
+        badgeSlotBounds = new com.monmmo.client.z.l.a[16];
         lastHudVpW = 1280.0f;
         lastHudVpH = 720.0f;
         lastPointerX = -1.0f;
