@@ -1,0 +1,25 @@
+[Unit]
+Description=Dark Glass crash report receiver (darkglass.nl/api/crash)
+After=network.target
+
+[Service]
+Type=simple
+User=darkglass-crash
+Group=darkglass-crash
+Environment=DG_CRASH_DATA=/var/lib/darkglass-crash
+Environment=DG_CRASH_BIND=127.0.0.1:8787
+Environment=DG_CRASH_MAX_MB=2048
+Environment=DG_CRASH_PER_IP=12
+# Optional: Discord webhook for a ping per new report (put it in /etc/darkglass-crash.env as DG_CRASH_WEBHOOK=...)
+EnvironmentFile=-/etc/darkglass-crash.env
+ExecStart=/usr/bin/python3 /opt/darkglass-crash/crash_receiver.py
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/darkglass-crash
+
+[Install]
+WantedBy=multi-user.target
