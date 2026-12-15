@@ -32,9 +32,17 @@ def main():
         subprocess.run([javac, "--release", "21", "-encoding", "UTF-8", "-d", str(classes)] + sources, check=True)
         built = sorted(p for p in classes.rglob("*.class"))
         tmpjar = Path(tmp) / "out.jar"
+        # Only replace our own classes (and their nested ones): other Dark Glass classes share the package.
+        ours = {p.stem for p in SRC.rglob("*.java")}
+
+        def is_ours(name):
+            if not name.startswith(PREFIX) or not name.endswith(".class"):
+                return False
+            return name[len(PREFIX):-len(".class")].split("$")[0] in ours
+
         with zipfile.ZipFile(a.jar) as zin, zipfile.ZipFile(tmpjar, "w", zipfile.ZIP_DEFLATED) as zout:
             for item in zin.infolist():
-                if item.filename.startswith(PREFIX):
+                if is_ours(item.filename):
                     continue  # replaced below
                 zout.writestr(item, zin.read(item.filename))
             for p in built:
