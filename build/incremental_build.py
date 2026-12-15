@@ -30,6 +30,15 @@ MB = Path(os.environ.get("MONMMO_BUILD_DIR", "/tmp/mb"))
 APP = MB / "app"
 WS = MB / "ws"
 
+# 0. the build's app folder: every game jar except the client (overlaid below) and the patch itself
+APP.mkdir(parents=True, exist_ok=True)
+for jar in UP.glob("*.jar"):
+    if jar.name in ("client-0.2.222.jar", installed.name) or "natives" in jar.name:
+        continue
+    dst = APP / jar.name
+    if not dst.exists() or dst.stat().st_mtime < jar.stat().st_mtime:
+        shutil.copy2(jar, dst)
+
 # 1. overlay client jar = client + installed patch classes (so we compile against what actually runs)
 overlay = APP / "client-0.2.222.jar"
 if not overlay.exists() or overlay.stat().st_mtime < installed.stat().st_mtime:
@@ -69,8 +78,11 @@ for rel in rels:
     files.append(str(dst))
 cp = [str(p) for p in sc.STUB_DIR.glob("*.jar")]
 cp += [str(p) for p in APP.glob("*.jar") if p.name not in sc.HI_JARS]
-javac = "/usr/lib/jvm/java-25-openjdk-amd64/bin/javac"
-proc = subprocess.run([javac, "-nowarn", "-Xmaxerrs", "200", "-encoding", "UTF-8", "--release", "25", "-cp", ":".join(cp), "-d", str(sc.SHADOW_OUT)] + files, capture_output=True, text=True)
+# MONMMO_JAVAC / MONMMO_JAVAC_RELEASE: e.g. a JDK 11 javac and "" (the stubs are capped at class version 55)
+javac = os.environ.get("MONMMO_JAVAC", "/usr/lib/jvm/java-25-openjdk-amd64/bin/javac")
+release = os.environ.get("MONMMO_JAVAC_RELEASE", "25")
+rel_args = ["--release", release] if release else []
+proc = subprocess.run([javac, "-nowarn", "-Xmaxerrs", "200", "-encoding", "UTF-8"] + rel_args + ["-cp", os.pathsep.join(cp), "-d", str(sc.SHADOW_OUT)] + files, capture_output=True, text=True)
 sys.stdout.write(proc.stderr[-20000:])
 if proc.returncode:
     sys.exit("javac failed")

@@ -1,0 +1,7 @@
+/* ---------- Dark Glass: Mods page ---------- */
+.mod-card .mod-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mod-card .mod-head h2{margin:0}
+.mod-state{font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:3px 10px;border-radius:999px;color:#b8beda;background:rgba(93,100,136,.22);border:1px solid rgba(93,100,136,.55)}
+.mod-state.on{color:#e9dcff;background:rgba(189,154,255,.18);border-color:rgba(189,154,255,.7)}
+.mod-card.mod-on{border-color:rgba(189,154,255,.45)}
+.mod-card .actions{margin-top:auto}

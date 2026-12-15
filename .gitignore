@@ -71,3 +71,14 @@ src/
 !src/com/monmmo/client/z/b/al.java
 !src/com/monmmo/client/z/b/cw.java
 !src/com/monmmo/client/z/b/cx.java
+
+# Local folders, never commit (release builds, private packages, mod art)
+Patcher/
+PRIVATE - do not publish/
+Mods/
+Backgrounds/
+Launcher/
+Reference/
+Archive/
+HD-Battle-Server/
+MODS/

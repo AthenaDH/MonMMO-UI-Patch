@@ -61,6 +61,24 @@ public final class HudLayout {
 
     private HudLayout() {}
 
+    private static volatile com.monmmo.client.z.s chat;
+
+    /** The chat box registers itself so the G hotkey can tell when the player is typing. */
+    public static void registerChat(com.monmmo.client.z.s s) {
+        chat = s;
+    }
+
+    private static boolean typingOrWindowOpen() {
+        try {
+            com.monmmo.client.z.s c = chat;
+            if (c != null && c.a()) {
+                return true;
+            }
+        } catch (Throwable ignored) {
+        }
+        return WindowOcclusion.anyWindowOpen();
+    }
+
     private static final class Panel {
         final String id;
         boolean loaded, custom, pinned, directDragScale;
@@ -72,6 +90,9 @@ public final class HudLayout {
         float scale = 1.0f;
         float w = -1.0f;
         float h = -1.0f;
+        // size of the panel when x/top were saved, so a resized window can keep it at the same edge distance
+        float pw = -1.0f;
+        float ph = -1.0f;
         a bounds;
         long renderedAt;
 
@@ -105,6 +126,8 @@ public final class HudLayout {
                 p.scale = clamp(preferences.getFloat(k + ".scale", 1.0f), 0.72f, 1.75f);
                 p.w = preferences.getFloat(k + ".w", -1.0f);
                 p.h = preferences.getFloat(k + ".h", -1.0f);
+                p.pw = preferences.getFloat(k + ".pw", -1.0f);
+                p.ph = preferences.getFloat(k + ".ph", -1.0f);
                 p.loaded = true;
             }
         }
@@ -210,15 +233,25 @@ public final class HudLayout {
         return panel(id).scale * viewportScale();
     }
 
+    /**
+     * Saved sizes follow the UI scale, which is what the text inside a panel follows. Scaling them with the raw
+     * window size made a panel sized in a big window come back half as wide in a small one, with the same font,
+     * so its contents got squashed (encounters drawer, party rail). Each panel clamps the result to the window.
+     */
+    private static float sizeFactor(Panel p) {
+        if (p.refW <= 0.0f || p.refH <= 0.0f || currentViewportW <= 0.0f || currentViewportH <= 0.0f) {
+            return 1.0f;
+        }
+        float before = viewportScale(p.refW, p.refH);
+        return before > 0.0f ? viewportScale(currentViewportW, currentViewportH) / before : 1.0f;
+    }
+
     public static float getWidth(String id) {
         Panel p = panel(id);
         if (p.w <= 0.0f) {
             return p.w;
         }
-        if (p.refW > 0.0f && currentViewportW > 0.0f && Math.abs(currentViewportW - p.refW) > 1.0f) {
-            return p.w * (currentViewportW / p.refW);
-        }
-        return p.w;
+        return Math.min(p.w * sizeFactor(p), Math.max(40.0f, currentViewportW - 16.0f));
     }
 
     public static float getHeight(String id) {
@@ -226,10 +259,7 @@ public final class HudLayout {
         if (p.h <= 0.0f) {
             return p.h;
         }
-        if (p.refH > 0.0f && currentViewportH > 0.0f && Math.abs(currentViewportH - p.refH) > 1.0f) {
-            return p.h * (currentViewportH / p.refH);
-        }
-        return p.h;
+        return Math.min(p.h * sizeFactor(p), Math.max(40.0f, currentViewportH - 38.0f));
     }
 
     public static void setScale(String id, float scale) {
@@ -242,6 +272,11 @@ public final class HudLayout {
         Panel p = panel(id);
         p.w = w;
         p.h = h;
+        if (p.custom && p.bounds != null && p.viewportW > 0.0f && Math.abs(p.viewportW - p.refW) + Math.abs(p.viewportH - p.refH) > 1.0f) {
+            // the saved position belongs to the old window size: re-base it on where the panel is now
+            p.x = p.bounds.a();
+            p.top = p.bounds.e();
+        }
         if (p.viewportW > 0.0f && p.viewportH > 0.0f) {
             p.refW = p.viewportW;
             p.refH = p.viewportH;
@@ -298,24 +333,36 @@ public final class HudLayout {
         float rawX = defaults.a();
         float rawTop = defaults.e();
         if (p.custom) {
+            float k = 1.0f;
+            if (p.refW > 0.0f && p.refH > 0.0f) {
+                float before = viewportScale(p.refW, p.refH);
+                k = before > 0.0f ? viewportScale(viewportW, viewportH) / before : 1.0f;
+            }
+            float savedW = p.pw > 0.0f ? p.pw : (p.lastW > 0.0f ? p.lastW : w);
+            float savedH = p.ph > 0.0f ? p.ph : (p.lastH > 0.0f ? p.lastH : h);
             if (p.refW > 0.0f && Math.abs(viewportW - p.refW) > 1.0f) {
-                float sx = viewportW / p.refW;
-                if (p.x + p.lastW * 0.5f > p.refW * 0.5f && p.lastW > 0.0f) {
-                    float rightMargin = Math.max(8.0f, p.refW - (p.x + p.lastW)) * sx;
+                float cx = (p.x + savedW * 0.5f) / p.refW;
+                if (cx < 0.36f) {
+                    rawX = Math.max(8.0f, p.x) * k;
+                } else if (cx > 0.64f) {
+                    float rightMargin = Math.max(8.0f, p.refW - (p.x + savedW)) * k;
                     rawX = viewportW - w - rightMargin;
                 } else {
-                    rawX = p.x * sx;
+                    rawX = cx * viewportW - w * 0.5f;
                 }
             } else {
                 rawX = p.x;
             }
             if (p.refH > 0.0f && Math.abs(viewportH - p.refH) > 1.0f) {
-                float sy = viewportH / p.refH;
-                if (p.top > p.refH * 0.5f) {
-                    float topMargin = Math.max(22.0f, p.refH - p.top) * sy;
+                float cy = (p.top - savedH * 0.5f) / p.refH;
+                if (cy > 0.64f) {
+                    float topMargin = Math.max(22.0f, p.refH - p.top) * k;
                     rawTop = viewportH - topMargin;
+                } else if (cy < 0.36f) {
+                    float bottomMargin = Math.max(8.0f, p.top - savedH) * k;
+                    rawTop = bottomMargin + h;
                 } else {
-                    rawTop = p.top * sy;
+                    rawTop = cy * viewportH + h * 0.5f;
                 }
             } else {
                 rawTop = p.top;
@@ -587,6 +634,12 @@ public final class HudLayout {
         preferences.putFloat(k + ".scale", p.scale);
         preferences.putFloat(k + ".w", p.w);
         preferences.putFloat(k + ".h", p.h);
+        if (p.bounds != null) {
+            p.pw = p.bounds.c();
+            p.ph = p.bounds.d();
+        }
+        preferences.putFloat(k + ".pw", p.pw);
+        preferences.putFloat(k + ".ph", p.ph);
         preferences.flush();
     }
 
@@ -615,6 +668,9 @@ public final class HudLayout {
                 if (picker != null && picker.d()) {
                     return false;
                 }
+            }
+            if (WindowOcclusion.covers(x, y)) {
+                return false;
             }
             downRawX = x;
             downRawY = y;
@@ -652,7 +708,19 @@ public final class HudLayout {
             return false;
         }
 
+        public boolean keyDown(int keycode) {
+            // G opens and closes the minimap (not while typing in chat or while a window is open)
+            if (keycode == com.badlogic.gdx.Input.Keys.G && !typingOrWindowOpen()) {
+                MinimapWidget.toggleHidden();
+                return true;
+            }
+            return false;
+        }
+
         public boolean scrolled(float amountX, float amountY) {
+            if (WindowOcclusion.coversPointer()) {
+                return false;
+            }
             return EncounterTracker.handleScrolled(hoverUiX, hoverUiY, amountY);
         }
     };

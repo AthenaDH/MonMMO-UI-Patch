@@ -157,6 +157,7 @@ public final class s {
         this.b = w2;
         this.c = bm2;
         this.d = a2;
+        com.monmmo.client.z.g.HudLayout.registerChat(this);
         this.g = new StringBuilder();
         this.h = new bs();
         this.i = com.monmmo.client.z.h.n.a.a();
@@ -260,6 +261,9 @@ public final class s {
 
             public boolean scrolled(float f2, float f3) {
                 float f4;
+                if (com.monmmo.client.z.g.WindowOcclusion.coversPointer()) {
+                    return false;
+                }
                 com.monmmo.client.z.l.a a2 = s.this.u;
                 if (a2 == null) {
                     return false;
@@ -282,6 +286,9 @@ public final class s {
                 Object object;
                 Object object2;
                 com.monmmo.client.z.l.a a2;
+                if (com.monmmo.client.z.g.WindowOcclusion.covers(n2, n3)) {
+                    return false;
+                }
                 com.monmmo.client.z.l.a a3 = s.this.u;
                 if (a3 == null) {
                     return false;

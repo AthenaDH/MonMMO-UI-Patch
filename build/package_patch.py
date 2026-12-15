@@ -206,8 +206,9 @@ def main():
         asset_count = bundle_minimap_assets(zout)
         with zipfile.ZipFile(CLIENT_JAR, "r") as zin:
             skin_count = bundle_battle_skin(zout, zin)
+            marks_count = bundle_mon_marks(zout, zin)
 
-    print(f"Built {DIST_JAR} ({DIST_JAR.stat().st_size:,} bytes, {len(written)} classes, {asset_count} minimap assets, {skin_count} battle skin files)")
+    print(f"Built {DIST_JAR} ({DIST_JAR.stat().st_size:,} bytes, {len(written)} classes, {asset_count} minimap assets, {skin_count} battle skin files, {marks_count} shiny/alpha mark files)")
 
 
 BATTLE_SKIN_DIR = Path(__file__).resolve().parent.parent / "assets" / "battle-skin"
@@ -230,6 +231,35 @@ def bundle_battle_skin(zout: zipfile.ZipFile, client_jar: zipfile.ZipFile) -> in
     count = 1
     for png in sorted(BATTLE_SKIN_DIR.glob("*.png")):
         zout.write(png, BATTLE_SKIN_PREFIX + png.name, compress_type=zipfile.ZIP_STORED)
+        count += 1
+    return count
+
+
+UI_MARKS_DIR = Path(__file__).resolve().parent.parent / "assets" / "ui-marks"
+
+
+def bundle_mon_marks(zout: zipfile.ZipFile, client_jar: zipfile.ZipFile) -> int:
+    """Shiny / alpha marks for the PC slots and the Summary (see patch_mon_marks.py and MonMarks.java).
+
+    ag and bu are taken from the client jar with one call each redirected to MonMarks, which
+    must be in the jar too (compile com/monmmo/client/z/g/MonMarks.java with the other classes).
+    bu also calls SummarySprite (com/monmmo/client/z/g/SummarySprite.java) for the animated sprite.
+    """
+    if not UI_MARKS_DIR.is_dir():
+        return 0
+    import patch_mon_marks as pm
+    names = set(zout.namelist())
+    count = 0
+    for name, fn in (("ag", pm.patch_ag), ("bu", pm.patch_bu)):
+        rel = pm.PKG + name + ".class"
+        if rel in names:
+            raise SystemExit(f"{rel} is already in the patch jar; patch_mon_marks needs the client's copy")
+        zout.writestr(rel, fn(client_jar.read(rel)))
+        count += 1
+    for src, dst in (("shiny-mark.png", "ui/darkglass/shiny-mark.png"),
+                     ("alpha-mark.png", "ui/darkglass/alpha-mark.png"),
+                     ("summary-alpha-mark.png", "ui/alpha-mark.png")):
+        zout.write(UI_MARKS_DIR / src, dst, compress_type=zipfile.ZIP_STORED)
         count += 1
     return count
 

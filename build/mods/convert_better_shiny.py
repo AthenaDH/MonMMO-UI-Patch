@@ -5,8 +5,9 @@ What MonMMO already supports (client 0.2.222, z/b/d + ab/ef):
   * baked/ui/battle/species/index.json: each `sprites[dex]` (and
     `femaleSprites[dex]`) record may carry `shinyAnim` / `backShinyAnim`:
     {file, cells, w, h, perRow, src, start, steps:[[cell, ticks@60fps, xShift]]}.
-    The client plays it whenever the mon is shiny and measures the art's own
-    opaque bounds to place it, so cells may be any size.
+    The client plays it whenever the mon is shiny (and the record has the
+    matching normal `anim` / `backAnim`) and measures the art's own opaque
+    bounds to place it, so cells may be any size.
   * Gen 1-4 shiny followers: baked/sprites/4/shiny/<sheetId>.png, sheet id from
     sprites/4/followers.json (base, +1 female, +form). 2 cols x 4 rows of 32px,
     rows in "wire" order: south, north, west, east.
@@ -141,6 +142,16 @@ def save_png(im: Image.Image, path: Path) -> None:
         if pq:
             subprocess.run([pq, "--quality=85-100", "--speed", "3", "--nofs", "--strip",
                             "--skip-if-larger", "-f", "--ext", ".png", str(path)], check=False)
+        else:
+            # no pngquant: Pillow's octree palette (keeps alpha; mean error < 1/255
+            # on these sheets, max ~30/255 on a few glow pixels), same 1/3 size
+            q = im.quantize(256, method=Image.Quantize.FASTOCTREE, dither=Image.Dither.NONE)
+            tmp = path.with_suffix(".q.png")
+            q.save(tmp, optimize=True)
+            if tmp.stat().st_size < path.stat().st_size:
+                tmp.replace(path)
+            else:
+                tmp.unlink()
 
 
 def recut_follower(data: bytes) -> Image.Image:
@@ -187,11 +198,13 @@ def main() -> None:
         names = set(z.namelist())
 
     # ---- battle sprites -------------------------------------------------
-    # front: animated `shinyAnim` (the client plays it for shiny mons that have
-    # an idle `anim`) + the shiny front still (used when animation is off or
-    # the species has no idle anim). back: the client only plays a shiny back
-    # anim for species that also have a normal `backAnim`, which no baked
-    # species has, so the shiny back still is replaced with the mod's first frame.
+    # The client (z/b/d.a(e, shiny, back)) plays a shiny strip only when the
+    # record also has the matching normal strip: `shinyAnim` needs `anim`,
+    # `backShinyAnim` needs `backAnim`. No baked species has a `backAnim` and
+    # 32 have no front `anim`, so where one is missing a one-cell strip of the
+    # normal still is added: normal mons draw exactly as before (same file, same
+    # cell size, same opaque bounds), and shiny ones now play the aura GIF.
+    # The shiny stills are still written (used when battle animations are off).
     jobs, plan = [], []
     for table, gender in (("sprites", ("", "-m")), ("femaleSprites", ("-f", ""))):
         for dex, rec in index.get(table, {}).items():
@@ -206,23 +219,37 @@ def main() -> None:
                 if not gif:
                     continue
                 if side == "front":
+                    if not rec.get("front"):
+                        continue
                     jobs.append((a.mod, "still", gif, str(species_out / f"{stem}-shiny.png"), pad80))
-                    if rec.get("anim"):
-                        png = species_out / f"{stem}-anim-{SUFFIX}.png"
-                        plan.append((table, dex, str(png)))
-                        jobs.append((a.mod, "anim", gif, str(png), pad80))
+                    png = species_out / f"{stem}-anim-{SUFFIX}.png"
+                    plan.append((table, dex, "anim", "shinyAnim", f"{stem}.png", rec["front"], rec.get("src"), str(png)))
+                    jobs.append((a.mod, "anim", gif, str(png), pad80))
                 elif rec.get("back"):
                     jobs.append((a.mod, "still", gif, str(species_out / f"{back_stem}-shiny.png"), False))
+                    png = species_out / f"{back_stem}-anim-{SUFFIX}.png"
+                    plan.append((table, dex, "backAnim", "backShinyAnim", f"{back_stem}.png", rec["back"],
+                                 rec.get("backSrc") or rec.get("src"), str(png)))
+                    jobs.append((a.mod, "anim", gif, str(png), False))
 
     results = {}
     with ProcessPoolExecutor(a.jobs) as ex:
         for rec, job in zip(ex.map(_battle_job, jobs, chunksize=4), jobs):
             results[job[3]] = rec
-    added = 0
-    for table, dex, png in plan:
-        rec = results.get(png)
-        if rec:
-            index[table][dex]["shinyAnim"] = rec
+    added = back_added = idle_added = 0
+    for table, dex, idle_key, shiny_key, still, size, src, png in plan:
+        strip = results.get(png)
+        if not strip:
+            continue
+        rec = index[table][dex]
+        if not rec.get(idle_key):
+            rec[idle_key] = {"file": still, "cells": 1, "w": int(size[0]), "h": int(size[1]), "perRow": 1,
+                             "src": src or "?", "start": 0, "steps": [[0, 60, 0]]}
+            idle_added += 1
+        rec[shiny_key] = strip
+        if shiny_key == "backShinyAnim":
+            back_added += 1
+        else:
             added += 1
     index["shinyAuraMod"] = {
         "comment": "shinyAnim/backShinyAnim added by MonMMO-UI-Patch build/mods/convert_better_shiny.py "
@@ -230,11 +257,21 @@ def main() -> None:
         "baseSha256": hashlib.sha256(idx_bytes).hexdigest(),
     }
     # The patcher merges these per-species fields into whatever index.json the game has
-    # (a re-bake changes the file's bytes but not the species), instead of replacing it.
-    index_patch = {"comment": "shinyAnim records to merge into ui/battle/species/index.json",
+    # (a re-bake or another mod changes the file's bytes but not the species), instead of
+    # replacing it. Shiny strips are always set; the one-cell idle strips only where the
+    # game's record has no idle strip of its own (another mod's animation wins).
+    base = json.loads(idx_bytes)
+    index_patch = {"comment": "Per-species fields from Better Shiny Mod + aura (zDaarkraai). The installer merges "
+                              "them into the game's current ui/battle/species/index.json.",
+                   "format": 2, "ifMissing": ["anim", "backAnim"],
                    "shinyAuraMod": index["shinyAuraMod"]}
     for table in ("sprites", "femaleSprites"):
-        index_patch[table] = {d: r["shinyAnim"] for d, r in index.get(table, {}).items() if "shinyAnim" in r}
+        index_patch[table] = {}
+        for d, r in index.get(table, {}).items():
+            old = base.get(table, {}).get(d, {})
+            fields = {k: r[k] for k in ("anim", "backAnim", "shinyAnim", "backShinyAnim") if k in r and r[k] != old.get(k)}
+            if fields:
+                index_patch[table][d] = fields
     (out / "better-shiny-index-patch.json").write_text(json.dumps(index_patch, indent=1), encoding="utf-8")
     species_out.mkdir(parents=True, exist_ok=True)
     (species_out / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False), encoding="utf-8")
@@ -282,8 +319,10 @@ def main() -> None:
     (out / "better-shiny-manifest.json").write_text(json.dumps({
         "mod": Path(a.mod).name, "backupDir": "baked.before-shiny", "indexBaseSha256": hashlib.sha256(idx_bytes).hexdigest(),
         "indexPatch": "better-shiny-index-patch.json",
-        "battleAnims": added, "followerSheets": len(fol_files), "files": files}, indent=1), encoding="utf-8")
-    print(f"battle anims: {added}, follower sheets: {len(fol_files)}, files: {len(files)}")
+        "battleAnims": added, "backAnims": back_added, "followerSheets": len(fol_files), "files": files}, indent=1),
+        encoding="utf-8")
+    print(f"battle anims: {added} front + {back_added} back ({idle_added} one-cell idle strips added), "
+          f"follower sheets: {len(fol_files)}, files: {len(files)}")
 
 
 if __name__ == "__main__":

@@ -102,14 +102,33 @@ public final class cx {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
         Intrinsics.checkNotNullParameter((Object)cy2, (String)"");
         com.monmmo.client.z.l.a a3 = this.c(a2, f2, cy2);
+        if (cx.dg(cy2)) {
+            return this.dgMega(a2, f2, cy2);
+        }
         float f3 = cy2.a("mega.width", 96.0f) * f2;
         float f4 = cy2.a("mega.gap", 6.0f) * f2;
         return new com.monmmo.client.z.l.a(a3.a() - f4 - f3, a3.b(), f3, a3.d());
     }
 
+    /** Dark Glass: the round animated Mega button, as tall as the move grid, just left of Back. */
+    final com.monmmo.client.z.l.a dgMega(com.monmmo.client.z.l.a a2, float f2, cy cy2) {
+        com.monmmo.client.z.l.a back = this.c(a2, f2, cy2);
+        float top = this.b(a2, 0, f2, cy2).e();
+        float bottom = this.b(a2, 2, f2, cy2).b();
+        float h = RangesKt.coerceAtLeast((float)(top - bottom), (float)1.0f);
+        float w = h * cy2.a("mega.aspect", 1.118f);
+        float gap = cy2.a("mega.gap", 6.0f) * f2;
+        return new com.monmmo.client.z.l.a(back.a() - gap - w, bottom, w, h);
+    }
+
     public final com.monmmo.client.z.l.a a(com.monmmo.client.z.l.a a2, float f2, cy cy2, boolean bl2) {
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
         Intrinsics.checkNotNullParameter((Object)cy2, (String)"");
+        if (cx.dg(cy2)) {
+            // Dark Glass: the Mega button is round, so Call sits on top of Back instead.
+            com.monmmo.client.z.l.a back = this.c(a2, f2, cy2);
+            return new com.monmmo.client.z.l.a(back.a(), back.e() + cy2.a("mega.gap", 6.0f) * f2, back.c(), back.d());
+        }
         com.monmmo.client.z.l.a a3 = this.d(a2, f2, cy2);
         if (!bl2) {
             return a3;
@@ -494,10 +513,17 @@ public final class cx {
 
     /** Dark Glass: the move info panel, right of the 2x2 move grid and level with it. */
     public final com.monmmo.client.z.l.a o(com.monmmo.client.z.l.a a2, float f2, cy cy2) {
+        return this.o(a2, f2, cy2, false);
+    }
+
+    /** As above; with mega set it stops short of the Mega button instead of the Back column. */
+    public final com.monmmo.client.z.l.a o(com.monmmo.client.z.l.a a2, float f2, cy cy2, boolean mega) {
         com.monmmo.client.z.l.a top = this.b(a2, 1, f2, cy2);
         com.monmmo.client.z.l.a bottom = this.b(a2, 3, f2, cy2);
         float x0 = top.f() + cy2.a("tooltip.dock.gap", 10.0f) * f2;
-        float x1 = a2.f() - cy2.a("tooltip.dock.right", 84.0f) * f2;
+        float x1 = mega
+                ? this.dgMega(a2, f2, cy2).a() - cy2.a("mega.dock.gap", 8.0f) * f2
+                : a2.f() - cy2.a("tooltip.dock.right", 84.0f) * f2;
         return new com.monmmo.client.z.l.a(x0, bottom.b(), RangesKt.coerceAtLeast((float)(x1 - x0), (float)0.0f), top.e() - bottom.b());
     }
 

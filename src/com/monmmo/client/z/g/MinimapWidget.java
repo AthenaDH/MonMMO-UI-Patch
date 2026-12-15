@@ -212,6 +212,31 @@ public final class MinimapWidget {
         return resolveAssetTables();
     }
 
+    private static volatile boolean hidden;
+    private static boolean hiddenLoaded;
+
+    /** G hotkey: hide or show the minimap (with its encounters drawer); remembered between sessions. */
+    public static void toggleHidden() {
+        loadHidden();
+        hidden = !hidden;
+        Preferences p = trainerPreferences();
+        if (p != null) {
+            p.putBoolean("minimap.hidden", hidden);
+            p.flush();
+        }
+        if (hidden) {
+            clearActiveBounds();
+        }
+    }
+
+    private static void loadHidden() {
+        if (!hiddenLoaded && Gdx.app != null) {
+            hiddenLoaded = true;
+            Preferences p = trainerPreferences();
+            hidden = p != null && p.getBoolean("minimap.hidden", false);
+        }
+    }
+
     public static com.monmmo.client.z.l.a activeBounds() {
         return activeBounds;
     }
@@ -450,6 +475,11 @@ public final class MinimapWidget {
 
     public void render(l l2, da.b readout, db style, float viewportWidth, float viewportHeight, com.monmmo.client.z.l.a avoidRect, LocalTime localTime, LocalDate localDate) {
         if (readout == null || readout.c() < 0 || readout.d() < 0 || readout.e() < 0) {
+            clearActiveBounds();
+            return;
+        }
+        loadHidden();
+        if (hidden) {
             clearActiveBounds();
             return;
         }
@@ -950,21 +980,34 @@ public final class MinimapWidget {
         float nameScale = fontScale * 0.85f;
         float smallLineH = l2.a(smallScale);
         float headerH = Math.max(14.0f * vScale, smallLineH + 3.0f * vScale);
-        float rowH = Math.max(25.0f * vScale, lineH * 1.85f + 7.0f * vScale);
+        float chromeH = pad * 2.0f + headerH + 4.0f * vScale;
+        float normalRowH = Math.max(25.0f * vScale, lineH * 1.85f + 7.0f * vScale);
+        float compactRowH = Math.max(19.0f * vScale, lineH * 1.05f + 6.0f * vScale);
         int cols = w >= 310.0f * vScale ? 3 : (w >= 195.0f * vScale ? 2 : 1);
-        int totalRows = (list.size() + cols - 1) / cols;
 
         float autoMaxH = Math.max(78.0f, topY - Math.max(150.0f, viewportH * 0.30f));
         float activeEh = encDragMask == 0 && HudLayout.getHeight("encounters") > 0.0f ? HudLayout.getHeight("encounters") : encCustomH;
         float maxDrawerH = activeEh > 0.0f ? RangesKt.coerceIn(activeEh, 68.0f, Math.max(110.0f, viewportH * 0.62f)) : autoMaxH;
-        int maxVisRows = Math.max(1, (int)((maxDrawerH - pad * 2.0f - headerH - 4.0f * vScale + gap) / (rowH + gap)));
-        int visRows = Math.min(totalRows, maxVisRows);
-        encounterMaxScroll = Math.max(0, totalRows - visRows);
-        encounterScrollRow = RangesKt.coerceIn(encounterScrollRow, 0, encounterMaxScroll);
+        maxDrawerH = Math.min(maxDrawerH, Math.max(68.0f, viewportH - 38.0f));
+
+        // Long tables (up to 17 species) must not silently fall off the bottom: when the full
+        // layout does not fit, drop the EV line for a compact row, then add a column if there is room.
+        float rowH = normalRowH;
+        boolean compact = false;
+        int totalRows = (list.size() + cols - 1) / cols;
+        if (rowsThatFit(maxDrawerH, chromeH, normalRowH, gap) < totalRows) {
+            compact = true;
+            rowH = compactRowH;
+            if (rowsThatFit(maxDrawerH, chromeH, rowH, gap) < totalRows && cols < 3 && w >= (float)(cols + 1) * 96.0f * vScale) {
+                cols++;
+                totalRows = (list.size() + cols - 1) / cols;
+            }
+        }
+        int visRows = Math.min(totalRows, rowsThatFit(maxDrawerH, chromeH, rowH, gap));
 
         float drawerH = activeEh > 0.0f
             ? Math.max(68.0f, maxDrawerH)
-            : (pad * 2.0f + headerH + 4.0f * vScale + (float)visRows * rowH + (float)Math.max(0, visRows - 1) * gap);
+            : (chromeH + (float)visRows * rowH + (float)Math.max(0, visRows - 1) * gap);
         com.monmmo.client.z.l.a placed = HudLayout.place("encounters",
             new com.monmmo.client.z.l.a(x, topY - drawerH, w, drawerH), lastViewportW, viewportH);
         x = placed.a();
@@ -972,6 +1015,10 @@ public final class MinimapWidget {
         topY = placed.e();
         w = placed.c();
         drawerH = placed.d();
+        // The placed card can be shorter than asked (small window): count rows against what is really drawn.
+        visRows = Math.min(totalRows, rowsThatFit(drawerH, chromeH, rowH, gap));
+        encounterMaxScroll = Math.max(0, totalRows - visRows);
+        encounterScrollRow = RangesKt.coerceIn(encounterScrollRow, 0, encounterMaxScroll);
         boolean encResizing = encDragMask != 0 || encHoverMask != 0;
         l2.a(CARD_FILL, encResizing ? CARD_BORDER_ACTIVE : CARD_BORDER, x, drawerY, w, drawerH, 12.0f, encResizing ? 1.5f : 1.2f);
         if (!HudLayout.isPinned("encounters")) {
@@ -989,12 +1036,19 @@ public final class MinimapWidget {
         float hdrBaseline = dj.a.a(l2, new com.monmmo.client.z.l.a(innerX, headerY, innerW, headerH), smallScale);
         l2.a(ACCENT_TEXT, "ENCOUNTERS", innerX + 2.0f, hdrBaseline, smallScale);
 
-        String countStr = list.size() + " species" + (encounterMaxScroll > 0 ? "  (" + (encounterScrollRow + 1) + "-" + Math.min(totalRows, encounterScrollRow + visRows) + "/" + totalRows + ")" : "");
+        String countStr = list.size() + " species";
+        if (encounterMaxScroll > 0) {
+            int shown = Math.min(list.size(), (encounterScrollRow + visRows) * cols) - encounterScrollRow * cols;
+            countStr += "  \u00b7  " + (list.size() - shown) + " more, scroll";
+        }
         l2.b(MUTED_TEXT, countStr, innerX + innerW - 2.0f, hdrBaseline, smallScale);
 
         m tables = resolveAssetTables();
-        float chipW = (innerW - (float)(cols - 1) * gap) / (float)cols;
-        float curTop = headerY - 4.0f;
+        float barW = encounterMaxScroll > 0 ? 3.0f * vScale : 0.0f;
+        float listW = innerW - (barW > 0.0f ? barW + gap : 0.0f);
+        float chipW = (listW - (float)(cols - 1) * gap) / (float)cols;
+        float listTop = headerY - 4.0f * vScale;
+        float curTop = listTop;
         for (int r = 0; r < visRows; r++) {
             int dataRow = encounterScrollRow + r;
             float rowY = curTop - rowH;
@@ -1017,7 +1071,7 @@ public final class MinimapWidget {
 
                 String sub = formatSub(e);
                 String evText = formatEvYield(e.speciesId);
-                boolean hasEv = !evText.isEmpty();
+                boolean hasEv = !compact && !evText.isEmpty();
                 float topBandH = hasEv ? rowH * 0.56f : rowH;
                 float topBandY = hasEv ? (rowY + rowH - topBandH) : rowY;
                 float subW = sub.isEmpty() ? 0.0f : l2.a(sub, smallScale) + 4.0f;
@@ -1040,11 +1094,21 @@ public final class MinimapWidget {
             }
             curTop = rowY - gap;
         }
-        if (curTop - rowH >= drawerY + pad - 2.0f) {
-            // Rows rendered within bounds
+        if (encounterMaxScroll > 0) {
+            float trackX = innerX + innerW - barW;
+            float trackBottom = curTop + gap;
+            float trackH = Math.max(4.0f, listTop - trackBottom);
+            l2.a(CHIP_BORDER, trackX, trackBottom, barW, trackH, barW * 0.5f);
+            float thumbH = Math.max(8.0f * vScale, trackH * (float)visRows / (float)totalRows);
+            float thumbTop = listTop - (trackH - thumbH) * (float)encounterScrollRow / (float)encounterMaxScroll;
+            l2.a(ACCENT_TEXT, trackX, thumbTop - thumbH, barW, thumbH, barW * 0.5f);
         }
         HudLayout.drawControls(l2, "encounters");
         return new com.monmmo.client.z.l.a(x, drawerY, w, drawerH);
+    }
+
+    private static int rowsThatFit(float drawerH, float chromeH, float rowH, float gap) {
+        return Math.max(1, (int)((drawerH - chromeH + gap) / (rowH + gap)));
     }
 
     private static String formatSub(EncounterEntry e) {

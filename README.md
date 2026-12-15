@@ -1,10 +1,17 @@
 # MonMMO Dark Glass UI/UX Patch
 
-A non-destructive UI/UX overhaul and quality-of-life patch for **MonMMO (0.2.222)** featuring a **Dark Glass** theme, HD floor/route minimap, separate Encounters drawer, unified Link Party Trainer Bar, PokeMMO-style Encounter Tracker, Battle HUD auto-hide toggle, Instant Strings / Auto Talk menu, and responsive drag/pin/scale HUD layout.
+A non-destructive UI/UX overhaul and quality-of-life patch for **MonMMO (client 0.2.223)** featuring a **Dark Glass** theme, HD floor/route minimap, separate Encounters drawer, unified Link Party Trainer Bar, PokeMMO-style Encounter Tracker, Battle HUD auto-hide toggle, Instant Strings / Auto Talk menu, and responsive drag/pin/scale HUD layout.
 
-> **Quick Install:** Download `MonMMO-DarkGlass-Patcher.exe` (or `MonMMO-DarkGlass-Patch.jar`) from the [Latest Release](https://github.com/AthenaDH/MonMMO-UI-Patch/releases/latest).
+> **Quick Install:** Download `MonMMO-Patcher.exe` from the [Latest Release](https://github.com/AthenaDH/MonMMO-UI-Patch/releases/latest), close MonMMO and the launcher, run it and choose *Install / Update*.
 
-Current release: **v1.2.0**. See [release notes](RELEASE_NOTES_v1.2.0.md) for fixes and known limits.
+Current release: **v1.6.3** for client **0.2.223**. v1.6.2 adds a *Mods* page to the Dark Glass launcher to switch mods on and off (`Launcher/darkglass-ui`). From v1.6.1 the *MonMMO Dark Glass* desktop shortcut checks darkglass.nl for a newer patch and installs it in one click (`build/DarkGlassUpdater.cs`). v1.6.1 also adds the Dark Glass hotbar and the *Battles (Instant)* option. The release notes are on the [Releases page](https://github.com/AthenaDH/MonMMO-UI-Patch/releases).
+
+### Client 0.2.223
+0.2.223 renamed the client's obfuscated classes, so the 0.2.222 patch stopped the game from starting. v1.5.0 and v1.5.2 are rebuilt for 0.2.223 (see [`port-0.2.223/`](port-0.2.223/README.md)):
+- Everything below works on 0.2.223. The minimap was updated because 0.2.223 reports positions in world tiles and tags other players differently.
+- The hotbar uses 0.2.223's own new glass hotbar.
+- v1.5.2 brings the Dark Glass battle screens back (command menu, move list, move details, HP and EXP boxes, on a skin merged onto 0.2.223's), plus a Dark Glass in-battle Summary and a new Pokédex entry screen after a catch. The extra title-screen backgrounds are no longer included.
+- The Dark Glass launcher is built on the official launcher 0.8.85.
 
 ---
 
@@ -22,7 +29,7 @@ Current release: **v1.2.0**. See [release notes](RELEASE_NOTES_v1.2.0.md) for fi
 ### 3. HD Top-Right Minimap & Separate Encounters Drawer (`MinimapWidget.java`)
 - **High-Resolution Floor/Route Minimap**: Quantized PNG-8 16px/tile minimap assets (`minimap data/monmap-data/`), a pulsing self marker, other players (blue-capped heads), ordinary NPCs outside cities and towns (red dots), Cut bushes (green markers), item balls (Pokéball icons), battle-ready trainers (amber-gold markers + sightlines), facility pins, and live radar counts (`P` / `!`). Talk-only NPCs are hidden in cities, towns, villages, and their named interiors; sign, Rock Smash rock, and Snorlax entity markers are hidden. Trainers already fought are hidden until the game marks them ready for a rematch.
 - **Header & Footer**: Shows route/map name, coordinates, region, in-game time, and season above the map; active field ability + effect, `Wild`/`Surf` drawer toggle pill, `Tracker` toggle pill, and `Text` (Instant Strings) toggle pill below the map.
-- **Separate Encounters Drawer**: Independently resizable/movable drawer below the HUD displaying all wild/surf species for the current route/building with sprites, levels, and encounter percentages.
+- **Separate Encounters Drawer**: Independently resizable/movable drawer below the HUD displaying all wild/surf species for the current route/building with sprites, levels, and encounter percentages. Kanto and Hoenn come from the MonMap snapshot; Johto (99 maps) is read from the SoulSilver encounter tables via DSPRE (`port-0.2.223/tools/johto_encounters.py`), with time-of-day tags (*Morn*, *Day*, *Noon*, *Night*).
 
 ### 4. PokeMMO-Style Encounter Tracker (`EncounterTracker.java`)
 - **Live Wild Battle Hook** (`EncounterTracker.pollActiveBattle()`, hooked via `z/l.java` and `da.java`): Reads active wild battles (`aa.bs` → `x.a()` → `ao`) deduplicated per battle and combatant ID (supports singles, doubles, and hordes; ignores trainer/duel battles).
@@ -45,11 +52,16 @@ Current release: **v1.2.0**. See [release notes](RELEASE_NOTES_v1.2.0.md) for fi
   - **Auto Talk (Auto-Yes)**: Automatically advances multi-page NPC dialogue and selects **Yes** on `YES/NO` prompts.
   - Includes quick **Enable All** / **Disable All** toggles, persisted in `Preferences`.
 
-### 8. The MonMMO Patcher (`build/DarkGlassPatcher.cs`)
+### 8. PC Boxes & Summary
+- **Shiny and alpha icons**: PC box slots and the Summary screen show a shiny sparkle (top-right) and an alpha flame (top-left).
+- **Animated Summary**: the Pokémon in the Summary screen plays its battle animation instead of standing still.
+
+### 9. The MonMMO Patcher (`build/DarkGlassPatcher.cs`, `build/MovingBattlers.cs`)
 - A step-by-step wizard in the Dark Glass style: **Welcome** (choose *Launcher & Client Patch* or *Install Mods*) → **Options** (Install/Update or Restore, with a checkbox per part and its current status) → **Progress** (log, then *Launch* / *Close*).
-- **Client patch**: one jar, `MonMMO-DarkGlass-Patch.jar` (HUD, battle UI, party screen, Mart, minimap, title art), added to the `app\MonMMO.cfg` classpath. Older separate jars (`TitleArt`, `Minimap1/2`) are removed on update. The original cfg is kept as `MonMMO.cfg.bak`; Restore removes only the Dark Glass line and jar.
+- **Client patch**: one jar, `MonMMO-DarkGlass-Patch.jar`, holds the HUD, battle UI and minimap. It goes first on the `app\MonMMO.cfg` classpath, and the old split jars (`TitleArt`, `Minimap1/2`) are removed. The original cfg is kept as `MonMMO.cfg.bak`; Restore removes only the Dark Glass lines and jars.
 - **Dark Glass Launcher**: installs `monmmo-launcher-darkglass.exe` beside the untouched original in `%LOCALAPPDATA%\MonMMO Launcher` (optional desktop shortcut).
-- **Mods**: installs converted packages (`*-manifest.json` + `*.zip` from `build/mods`) found in `mods\` next to the exe, `MODS\converted`, or a folder picked in the wizard. No mod art is bundled. Every replaced game file is backed up to the package's `backupDir`; Uninstall puts them back. The old one-off HD Items backup (`item.before-hd`) is taken over automatically.
+- **Built-in mods**: **HD items DW** by Verdep, **Better Shiny Mod + aura** by zDaarkraai, and **Moving Battlers** (Black/White-style animated battlers, downloaded from the PokeAPI sprite collection at install time and converted on your PC).
+- **Other mods**: installs converted packages (`*-manifest.json` + `*.zip` from `build/mods`) found in `mods\` next to the exe, `MODS\converted`, or a folder picked in the wizard. No mod art is bundled. Every replaced game file is backed up to the package's `backupDir`; Uninstall puts them back. The old one-off HD Items backup (`item.before-hd`) is taken over automatically.
 - CLI: `--install` / `--restore`, `--mod-install <folder>` / `--mod-uninstall <folder>`, `--launcher-install` / `--launcher-remove`, each with optional `--dir <game folder>`.
 
 ---
@@ -57,7 +69,8 @@ Current release: **v1.2.0**. See [release notes](RELEASE_NOTES_v1.2.0.md) for fi
 ## Tech & Tools Used
 - **Client Runtime**: Java 25, LibGDX `1.14.2` (LWJGL3), Kotlin stdlib `2.3.21`
 - **Decompilation & Bytecode Inspection**: CFR `0.152`, `javap`
-- **Shadow Compiler & Patch Packager**: Python 3 (`build/shadow_compile.py`, `build/package_patch.py`) + JDK 11 (`javac 11.0.32.1`) — compiles modified classes against `client-0.2.222.jar` in a shadow package, remaps constant pools back to `com/monmmo/client/...`, patches enum defaults (`ew`, `ev`), and bundles minimap assets
+- **0.2.223 Port**: `port-0.2.223/tools` remaps the 0.2.222 jar to 0.2.223 names (class, member and reflection maps), compiles the hand ports, and checks the result with `audit.py`, `access_audit.py` and `vt/Verify223` under the game's own Java
+- **Shadow Compiler & Patch Packager** (0.2.222 sources): Python 3 (`build/shadow_compile.py`, `build/package_patch.py`) + JDK 11 (`javac 11.0.32.1`) — compiles modified classes against `client-0.2.222.jar` in a shadow package, remaps constant pools back to `com/monmmo/client/...`, patches enum defaults (`ew`, `ev`), and bundles minimap assets
 - **Verification**: `java -Xverify:all` bytecode verification, cross-class ABI audit (`0` missing references), and headless LibGDX smoke tests
 - **Windows Patcher**: C# `.NET Framework 4` (`csc.exe`, WinForms + CLI) via `build/build_patcher.py`
 
@@ -66,7 +79,7 @@ Current release: **v1.2.0**. See [release notes](RELEASE_NOTES_v1.2.0.md) for fi
 ## Developer Integration & Build Guide
 
 ### Prerequisites
-- Installed MonMMO `0.2.222` client (`C:\Users\<User>\AppData\Local\MonMMO\game\MonMMO\app\client-0.2.222.jar` and dependency JARs)
+- Installed MonMMO client (`C:\Users\<User>\AppData\Local\MonMMO\game\MonMMO\app\`). The sources in `src/` target `client-0.2.222.jar`; the 0.2.223 jar is built from them with the port tools, see [`port-0.2.223/README.md`](port-0.2.223/README.md).
 - JDK 11 (`javac` on `PATH` for `shadow_compile.py`) + Python 3
 - Windows `.NET Framework 4` (`C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe`) for building the `.exe` patcher
 

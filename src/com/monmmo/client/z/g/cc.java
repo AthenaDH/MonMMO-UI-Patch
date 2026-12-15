@@ -189,6 +189,9 @@ public final class cc {
             public boolean touchDown(int n, int n2, int n3, int n4) {
                 int n5;
                 List list;
+                if (WindowOcclusion.covers(n, n2)) {
+                    return false;
+                }
                 com.monmmo.client.z.l.a a2 = cc.this.x;
                 float gw = Gdx.graphics != null && Gdx.graphics.getWidth() > 0 ? com.monmmo.client.z.cy.a.e() : (a2 != null ? a2.c() : 1280.0f);
                 float gh = Gdx.graphics != null && Gdx.graphics.getHeight() > 0 ? com.monmmo.client.z.cy.a.d() : (a2 != null ? a2.d() : 720.0f);
@@ -224,8 +227,14 @@ public final class cc {
                     boolean bl;
                     boolean bl2 = f >= a5.a() - f3 && f <= a5.a() + f3;
                     boolean bl3 = bl = f >= a5.f() - f3 && f <= a5.f() + f3;
-                    boolean onBottom = f >= a5.a() - f3 && f <= a5.f() + f3 && f2 >= a5.b() - f3 && f2 <= a5.b() + f3;
+                    // The bottom strip (padding + the grabber bar drawn in it) resizes the height, not just the 1-2 px edge.
+                    float bottomZone = Math.max(f3, cc.this.i.d() + cc.this.z());
+                    boolean onBottom = f >= a5.a() - f3 && f <= a5.f() + f3 && f2 >= a5.b() - f3 && f2 <= a5.b() + bottomZone;
                     if ((bl2 || bl || onBottom) && !HudLayout.isPinned("party")) {
+                        if (onBottom && !HudLayout.hasPosition("party")) {
+                            // keep the top edge where it is so dragging down makes the panel longer
+                            HudLayout.setPosition("party", a5.a(), a5.e());
+                        }
                         cc.this.I = bl2 ? -1 : (bl ? 1 : 0);
                         cc.this.partyBottomResize = onBottom;
                         cc.this.H = false;
@@ -433,7 +442,7 @@ public final class cc {
                 float gh = Gdx.graphics != null && Gdx.graphics.getHeight() > 0 ? (float)Gdx.graphics.getHeight() : (vpRect != null ? vpRect.d() : 720.0f);
                 float vpW = vpRect != null ? vpRect.c() : gw;
                 float vpH = vpRect != null ? vpRect.d() : gh;
-                if (Gdx.input != null) {
+                if (Gdx.input != null && !WindowOcclusion.coversPointer()) {
                     float uiX = (float)Gdx.input.getX() * (vpW / gw);
                     float uiY = (gh - (float)Gdx.input.getY()) * (vpH / gh);
                     if (MinimapWidget.handleScrolled(uiX, uiY, f2)) {
@@ -1137,6 +1146,15 @@ public final class cc {
             return null;
         }
         com.monmmo.client.z.l.a a4 = a3;
+        if (this.partyCustomH > 0.0f && !this.b.b().isEmpty()) {
+            // A height the player dragged out wins over the automatic gap-fitting (which avoids the minimap,
+            // encounters and tracker widgets): keep the fitted top edge and let the panel run down to that height.
+            float wantH = Math.min(this.c(a2).d(), a2.d() - 30.0f);
+            if (a4.d() < wantH) {
+                float top = Math.min(a2.d() - 22.0f, Math.max(a4.e(), wantH + 8.0f));
+                a4 = new com.monmmo.client.z.l.a(a4.a(), top - wantH, a4.c(), wantH);
+            }
+        }
         this.x = a2;
         a4 = HudLayout.place("party", a4, a2.c(), a2.d());
         this.w = a4;
@@ -1608,22 +1626,49 @@ public final class cc {
         float contentW = RangesKt.coerceAtLeast((float)(contentRight - contentX), (float)20.0f);
         float topScale = this.i.G();
         float subScale = this.i.H();
-        float topRowH = l2.a(topScale) + this.a(3.0f);
-        float topY = a2.e() - padY - topRowH * 0.15f;
+        float topCap = l2.b(topScale);
+        float subCap = l2.b(subScale);
+        float topY = a2.e() - padY - this.a(1.0f);
         if (jd3.q()) {
             String eggName = l2.a(this.c.a(jd3), contentW, topScale);
-            l2.a(this.d.g(), eggName, contentX, a2.b() + (a2.d() + l2.a(topScale) * 0.78f) / 2.0f, topScale);
+            l2.a(this.d.g(), eggName, contentX, a2.b() + (a2.d() + topCap) / 2.0f, topScale);
             return;
         }
+        // Rows, top to bottom: name + Lv, (tall plates only) badge + HP text, HP bar.
+        // Short plates put the HP text beside the bar and the Following/status pill on the name row,
+        // so no two rows can overlap however small the plate is.
+        float barH = this.a(6.5f);
+        float barY = a2.b() + padY + this.a(1.0f);
+        float pillScale = subScale * 0.85f;
+        float pillH = l2.b(pillScale) + this.a(6.0f);
+        float rowGap = this.a(3.0f);
+        boolean tall = topY - topCap - rowGap >= barY + barH + rowGap + pillH;
         String lvStr = "Lv." + jd3.g();
         float lvW = l2.a(lvStr, subScale) + this.a(6.0f);
         int n2 = this.c.c(jd3);
         Texture texture = this.c.d().b("party/gender/" + this.f(n2) + "-glyph");
         String string = texture == null ? this.g(n2) : "";
-        float f6 = RangesKt.coerceAtLeast((float)(l2.a(topScale) * 0.78f), (float)1.0f);
+        float f6 = RangesKt.coerceAtLeast((float)(topCap), (float)1.0f);
         float f7 = texture != null ? f6 * 0.4375f : (((CharSequence)string).length() > 0 ? l2.a(string, topScale) : 0.0f);
-        float nameMaxW = RangesKt.coerceAtLeast((float)(contentW - lvW - (f7 > 0.0f ? f7 + this.a(4.0f) : 0.0f)), (float)20.0f);
-        String nameStr = l2.a(this.c.a(jd3), nameMaxW, topScale);
+        float genderW = f7 > 0.0f ? f7 + this.a(4.0f) : 0.0f;
+        String statusStr = com.monmmo.client.z.l.z.a.a(jd3.i());
+        if (statusStr == null && isFainted) {
+            statusStr = "FNT";
+        }
+        String pillStr = statusStr != null ? statusStr : (isLead ? "Following" : null);
+        float pillW = pillStr != null ? l2.a(pillStr, pillScale) + this.a(10.0f) : 0.0f;
+        float nameRoom = RangesKt.coerceAtLeast((float)(contentW - lvW - genderW), (float)20.0f);
+        String fullName = this.c.a(jd3);
+        boolean pillOnNameRow = false;
+        if (pillStr != null && !tall) {
+            float fullW = l2.a(fullName, topScale);
+            float withPill = nameRoom - pillW - this.a(5.0f);
+            if (withPill >= Math.min(fullW, nameRoom * 0.45f)) {
+                pillOnNameRow = true;
+                nameRoom = withPill;
+            }
+        }
+        String nameStr = l2.a(fullName, nameRoom, topScale);
         l2.a(this.d.g(), nameStr, contentX, topY, topScale);
         float genderX = contentX + l2.a(nameStr, topScale) + this.a(4.0f);
         if (texture != null) {
@@ -1631,32 +1676,28 @@ public final class cc {
         } else if (((CharSequence)string).length() > 0) {
             l2.a(this.h(n2), string, genderX, topY, topScale);
         }
-        l2.b(this.d.h(), lvStr, contentRight, topY - this.a(1.0f), subScale);
+        l2.b(this.d.h(), lvStr, contentRight, topY - (topCap - subCap) * 0.5f, subScale);
 
         Integer maxHpObj = this.c.f(jd3);
         String hpText = maxHpObj != null && maxHpObj > 0 ? jd3.h() + " / " + maxHpObj : jd3.h() + " / ?";
         float hpTextW = l2.a(hpText, subScale);
-        float barH = this.a(6.5f);
-        float barY = a2.b() + padY + this.a(2.0f);
-        float midTextY = barY + barH + l2.a(subScale) + this.a(4.0f);
-        String statusStr = com.monmmo.client.z.l.z.a.a(jd3.i());
-        if (statusStr == null && isFainted) {
-            statusStr = "FNT";
+        if (pillStr != null && (tall || pillOnNameRow)) {
+            float px = pillOnNameRow ? genderX + genderW - this.a(4.0f) + this.a(5.0f) : contentX;
+            float py = pillOnNameRow ? topY - topCap * 0.5f - pillH * 0.5f : barY + barH + rowGap;
+            boolean status = statusStr != null;
+            Color pf = status ? this.v.a(0.976f, 0.502f, 0.576f, 0.25f) : this.v.a(0.180f, 0.140f, 0.320f, 0.85f);
+            Color pb = status ? this.v.a(0.976f, 0.502f, 0.576f, 0.85f) : this.v.a(0.741f, 0.604f, 1.000f, 0.75f);
+            l2.a(pf, pb, px, py, pillW, pillH, pillH / 2.0f, 1.0f);
+            l2.a(status ? this.d.g() : this.d.i(), pillStr, px + this.a(5.0f), py + (pillH + l2.b(pillScale)) * 0.5f, pillScale);
         }
-        if (statusStr != null) {
-            float badgeW = l2.a(statusStr, subScale * 0.85f) + this.a(8.0f);
-            float badgeH = l2.a(subScale * 0.85f) + this.a(4.0f);
-            l2.a(this.v.a(0.976f, 0.502f, 0.576f, 0.25f), this.v.a(0.976f, 0.502f, 0.576f, 0.85f), contentX, midTextY - badgeH + this.a(2.0f), badgeW, badgeH, badgeH / 2.0f, 1.0f);
-            l2.a(this.d.g(), statusStr, contentX + this.a(4.0f), midTextY - this.a(1.0f), subScale * 0.85f);
-        } else if (isLead) {
-            float pillScale = subScale * 0.85f;
-            float pillW = l2.a("Following", pillScale) + this.a(10.0f);
-            float pillH = l2.a(pillScale) + this.a(4.0f);
-            l2.a(this.v.a(0.180f, 0.140f, 0.320f, 0.85f), this.v.a(0.741f, 0.604f, 1.000f, 0.75f), contentX, midTextY - pillH + this.a(2.0f), pillW, pillH, pillH / 2.0f, 1.0f);
-            l2.a(this.d.i(), "Following", contentX + this.a(5.0f), midTextY - this.a(1.0f), pillScale);
+        float barW;
+        if (tall) {
+            l2.b(this.d.h(), hpText, contentRight, barY + barH + rowGap + (pillH + subCap) * 0.5f, subScale);
+            barW = RangesKt.coerceAtLeast((float)(contentRight - contentX), (float)36.0f);
+        } else {
+            l2.b(this.d.h(), hpText, contentRight, barY + barH * 0.5f + subCap * 0.5f, subScale);
+            barW = RangesKt.coerceAtLeast((float)(contentRight - contentX - hpTextW - this.a(8.0f)), (float)36.0f);
         }
-        l2.b(this.d.h(), hpText, contentRight, midTextY, subScale);
-        float barW = RangesKt.coerceAtLeast((float)(contentRight - contentX - hpTextW - this.a(10.0f)), (float)36.0f);
         com.monmmo.client.z.l.a barRect = new com.monmmo.client.z.l.a(contentX, barY, barW, barH);
         this.a(l2, barRect, jd3.h(), maxHpObj);
     }
