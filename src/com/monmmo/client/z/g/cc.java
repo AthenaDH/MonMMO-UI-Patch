@@ -445,6 +445,10 @@ public final class cc {
                 }
                 return false;
             }
+
+            public boolean keyDown(int n) {
+                return MinimapWidget.handleKeyDown(n);
+            }
         };
     }
 

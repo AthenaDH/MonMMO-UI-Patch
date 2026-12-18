@@ -5,8 +5,11 @@ import java.lang.classfile.CodeModel;
 import java.lang.classfile.FieldModel;
 import java.lang.classfile.MethodModel;
 import java.lang.classfile.Opcode;
+import java.lang.classfile.instruction.ConstantInstruction;
+import java.lang.classfile.instruction.FieldInstruction;
 import java.lang.classfile.instruction.ReturnInstruction;
 import java.lang.constant.ClassDesc;
+import java.lang.constant.ConstantDescs;
 import java.lang.constant.MethodTypeDesc;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -44,10 +47,31 @@ public final class MergeStock {
                     if (entry.isDirectory()) continue;
                     byte[] data = patchJar.getInputStream(entry).readAllBytes();
                     ZipEntry stockEntry = stockJar.getEntry(entry.getName());
-                    if (entry.getName().endsWith(".class") && stockEntry != null)
-                        data = merge(data, stockJar.getInputStream(stockEntry).readAllBytes());
+                    if (entry.getName().endsWith(".class")) {
+                        if (stockEntry != null) {
+                            data = merge(data, stockJar.getInputStream(stockEntry).readAllBytes());
+                        } else if (entry.getName().equals("com/monmmo/client/z/g/EncounterTracker.class")
+                                || entry.getName().equals("com/monmmo/client/z/g/HudLayout.class")
+                                || entry.getName().equals("com/monmmo/client/z/g/MinimapWidget.class")) {
+                            data = patchNewClass(data);
+                        }
+                    }
                     output.putNextEntry(new ZipEntry(entry.getName()));
                     output.write(data);
+                    output.closeEntry();
+                }
+                ZipEntry bqEntry = stockJar.getEntry("com/monmmo/client/ab/bq.class");
+                if (bqEntry != null && patchJar.getEntry("com/monmmo/client/ab/bq.class") == null) {
+                    byte[] bqBytes = patchChatDefaultGlobal(stockJar.getInputStream(bqEntry).readAllBytes());
+                    output.putNextEntry(new ZipEntry("com/monmmo/client/ab/bq.class"));
+                    output.write(bqBytes);
+                    output.closeEntry();
+                }
+                ZipEntry amEntry = stockJar.getEntry("com/monmmo/client/z/b/am.class");
+                if (amEntry != null && patchJar.getEntry("com/monmmo/client/z/b/am.class") == null) {
+                    byte[] amBytes = patchBattleTimelineInstant(stockJar.getInputStream(amEntry).readAllBytes());
+                    output.putNextEntry(new ZipEntry("com/monmmo/client/z/b/am.class"));
+                    output.write(amBytes);
                     output.closeEntry();
                 }
             }
@@ -57,6 +81,118 @@ public final class MergeStock {
         Path output = Path.of(args[2]);
         Files.createDirectories(output.getParent());
         Files.write(output, merged);
+    }
+
+    private static byte[] patchBattleTimelineInstant(byte[] stockBytes) {
+        ClassFile cf = classFile;
+        ClassModel stock = cf.parse(stockBytes);
+        return cf.build(stock.thisClass().asSymbol(), builder -> {
+            for (var element : stock) {
+                if (element instanceof MethodModel mm
+                        && mm.methodName().stringValue().equals("a")
+                        && mm.methodType().stringValue().equals("(F)V")) {
+                    builder.transformMethod(mm, (mb, me) -> {
+                        if (me instanceof CodeModel cm) {
+                            mb.transformCode(cm, new java.lang.classfile.CodeTransform() {
+                                boolean injected = false;
+                                @Override
+                                public void accept(java.lang.classfile.CodeBuilder cb, CodeElement ce) {
+                                    if (!injected) {
+                                        injected = true;
+                                        var skip = cb.newLabel();
+                                        cb.invokestatic(
+                                            ClassDesc.ofInternalName("com/monmmo/client/z/g/HudLayout"),
+                                            "isInstantBattleText",
+                                            MethodTypeDesc.of(ConstantDescs.CD_boolean));
+                                        cb.ifeq(skip);
+                                        cb.ldc(60.0f);
+                                        cb.fstore(1);
+                                        cb.labelBinding(skip);
+                                    }
+                                    cb.with(ce);
+                                }
+                            });
+                        } else {
+                            mb.with(me);
+                        }
+                    });
+                } else {
+                    builder.with(element);
+                }
+            }
+        });
+    }
+
+    private static byte[] patchChatDefaultGlobal(byte[] stockBytes) {
+        ClassFile cf = classFile;
+        ClassModel stock = cf.parse(stockBytes);
+        return cf.build(stock.thisClass().asSymbol(), builder -> {
+            for (var element : stock) {
+                if (element instanceof MethodModel mm) {
+                    builder.transformMethod(mm, (mb, me) -> {
+                        if (me instanceof CodeModel cm) {
+                            mb.transformCode(cm, (cb, ce) -> {
+                                if (ce instanceof FieldInstruction fi
+                                        && fi.opcode() == Opcode.GETSTATIC
+                                        && fi.owner().asInternalName().equals("com/monmmo/client/ab/bs")
+                                        && fi.name().stringValue().equals("b")) {
+                                    cb.getstatic(ClassDesc.ofInternalName("com/monmmo/client/ab/bs"), "e", fi.typeSymbol());
+                                    return;
+                                }
+                                cb.with(ce);
+                            });
+                        } else {
+                            mb.with(me);
+                        }
+                    });
+                } else {
+                    builder.with(element);
+                }
+            }
+        });
+    }
+
+    private static byte[] patchNewClass(byte[] patchBytes) {
+        ClassFile cf = classFile;
+        ClassModel patched = cf.parse(patchBytes);
+        String internalName = patched.thisClass().asInternalName();
+        return cf.build(patched.thisClass().asSymbol(), builder -> {
+            for (var element : patched) {
+                if (element instanceof MethodModel mm) {
+                    builder.transformMethod(mm, (mb, me) -> {
+                        if (me instanceof CodeModel cm) {
+                            mb.transformCode(cm, (cb, ce) -> {
+                                if (ce instanceof ConstantInstruction.LoadConstantInstruction lci
+                                        && lci.constantValue() instanceof String s) {
+                                    String rep = null;
+                                    if (internalName.equals("com/monmmo/client/z/g/EncounterTracker")) {
+                                        if ("bF".equals(s)) rep = "bZ";
+                                        else if ("il".equals(s)) rep = "iU";
+                                    } else if (internalName.equals("com/monmmo/client/z/g/MinimapWidget")) {
+                                        if ("af".equals(s)) rep = "bE";
+                                        else if ("bd".equals(s)) rep = "bI";
+                                        else if ("G".equals(s)) rep = "H";
+                                        else if ("ai".equals(s)) rep = "aD";
+                                        else if ("at".equals(s)) rep = "aW";
+                                    } else if ("iw".equals(s)) {
+                                        rep = "jf";
+                                    }
+                                    if (rep != null) {
+                                        cb.ldc(rep);
+                                        return;
+                                    }
+                                }
+                                cb.with(ce);
+                            });
+                        } else {
+                            mb.with(me);
+                        }
+                    });
+                } else {
+                    builder.with(element);
+                }
+            }
+        });
     }
 
     private static byte[] merge(byte[] patchBytes, byte[] stockBytes) {
@@ -95,6 +231,38 @@ public final class MergeStock {
                                     cb.aload(0).new_(dyCd).dup().ldc("hotbar").invokespecial(dyCd, "<init>", MethodTypeDesc.ofDescriptor("(Ljava/lang/String;)V")).putfield(akCd, "z", dyCd);
                                     cb.aload(0).getstatic(ddCd, "a", ddaCd).invokevirtual(ddaCd, "a", MethodTypeDesc.ofDescriptor("()Lcom/monmmo/client/z/g/dd;")).putfield(akCd, "A", ddCd);
                                     cb.aload(0).new_(awCd).dup().invokespecial(awCd, "<init>", MethodTypeDesc.ofDescriptor("()V")).putfield(akCd, "B", awCd);
+                                }
+                                cb.with(ce);
+                            });
+                        } else {
+                            mb.with(me);
+                        }
+                    });
+                } else if ((internalName.equals("com/monmmo/client/z/g/EncounterTracker")
+                        || internalName.equals("com/monmmo/client/z/g/HudLayout"))
+                        && element instanceof MethodModel mm) {
+                    builder.transformMethod(mm, (mb, me) -> {
+                        if (me instanceof CodeModel cm) {
+                            mb.transformCode(cm, (cb, ce) -> {
+                                if (ce instanceof ConstantInstruction.LoadConstantInstruction lci
+                                        && lci.constantValue() instanceof String s) {
+                                    String rep = null;
+                                    if (internalName.equals("com/monmmo/client/z/g/EncounterTracker")) {
+                                        if ("bF".equals(s)) rep = "bZ";
+                                        else if ("il".equals(s)) rep = "iU";
+                                    } else if (internalName.equals("com/monmmo/client/z/g/MinimapWidget")) {
+                                        if ("af".equals(s)) rep = "bE";
+                                        else if ("bd".equals(s)) rep = "bI";
+                                        else if ("G".equals(s)) rep = "H";
+                                        else if ("ai".equals(s)) rep = "aD";
+                                        else if ("at".equals(s)) rep = "aW";
+                                    } else if ("iw".equals(s)) {
+                                        rep = "jf";
+                                    }
+                                    if (rep != null) {
+                                        cb.ldc(rep);
+                                        return;
+                                    }
                                 }
                                 cb.with(ce);
                             });

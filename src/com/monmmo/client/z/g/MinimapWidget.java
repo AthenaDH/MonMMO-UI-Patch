@@ -73,6 +73,7 @@ public final class MinimapWidget {
     private static final Color GRIP_IDLE = new Color(0.580f, 0.620f, 0.780f, 0.65f);
     private static final Color GRIP_ACTIVE = new Color(0.840f, 0.740f, 1.000f, 1.0f);
 
+    private static volatile boolean minimapHidden = false;
     private static volatile com.monmmo.client.z.l.a activeBounds;
     private static volatile com.monmmo.client.z.l.a minimapCardBounds;
     private static volatile com.monmmo.client.z.l.a togglePillBounds;
@@ -117,6 +118,8 @@ public final class MinimapWidget {
     private static volatile Field aaLocalIdField;
     private static volatile Field aaBankField;
     private static volatile Field aaMapField;
+    private static volatile java.lang.reflect.Method aaBankMethod;
+    private static volatile java.lang.reflect.Method aaMapMethod;
     private static volatile Field aaEntitiesField;
     private static volatile Field aaTrainersField;
     private static volatile Class<?> entityMethodsClass;
@@ -163,14 +166,18 @@ public final class MinimapWidget {
         final float heightTiles;
         final String minimapPath;
         final String encountersTag;
+        final float originX;
+        final float originY;
 
-        MapMeta(String displayName, String region, float widthTiles, float heightTiles, String minimapPath, String encountersTag) {
+        MapMeta(String displayName, String region, float widthTiles, float heightTiles, String minimapPath, String encountersTag, float originX, float originY) {
             this.displayName = displayName;
             this.region = region;
             this.widthTiles = widthTiles;
             this.heightTiles = heightTiles;
             this.minimapPath = minimapPath;
             this.encountersTag = encountersTag;
+            this.originX = originX;
+            this.originY = originY;
         }
     }
 
@@ -210,6 +217,17 @@ public final class MinimapWidget {
 
     public static m getAssetTables() {
         return resolveAssetTables();
+    }
+
+    public static boolean handleKeyDown(int keycode) {
+        if (keycode == com.badlogic.gdx.Input.Keys.G) {
+            minimapHidden = !minimapHidden;
+            if (minimapHidden) {
+                clearActiveBounds();
+            }
+            return true;
+        }
+        return false;
     }
 
     public static com.monmmo.client.z.l.a activeBounds() {
@@ -449,7 +467,7 @@ public final class MinimapWidget {
     }
 
     public void render(l l2, da.b readout, db style, float viewportWidth, float viewportHeight, com.monmmo.client.z.l.a avoidRect, LocalTime localTime, LocalDate localDate) {
-        if (readout == null || readout.c() < 0 || readout.d() < 0 || readout.e() < 0) {
+        if (minimapHidden || readout == null || readout.c() < 0 || readout.d() < 0 || readout.e() < 0) {
             clearActiveBounds();
             return;
         }
@@ -577,8 +595,8 @@ public final class MinimapWidget {
             }
         }
         if (readout.h()) {
-            float targetX = (float)readout.f();
-            float targetY = (float)readout.g();
+            float targetX = (float)readout.f() - meta.originX;
+            float targetY = (float)readout.g() - meta.originY - 1.0f;
             if (!this.hasSmoothPos || !key.equals(this.smoothMapKey)
                     || Math.abs(targetX - this.smoothTileX) > 4.0f
                     || Math.abs(targetY - this.smoothTileY) > 4.0f) {
@@ -690,8 +708,8 @@ public final class MinimapWidget {
 
         for (int i = 0; i < this.liveTrainers.size(); i++) {
             LiveMarker tr = this.liveTrainers.get(i);
-            float tx = (float)tr.x + 0.5f;
-            float ty = (float)tr.y + 0.5f;
+            float tx = (float)tr.x - meta.originX + 0.5f;
+            float ty = (float)tr.y - meta.originY - 0.5f;
             if (tr.range > 0) {
                 int dx = tr.facing == 2 ? -1 : (tr.facing == 3 ? 1 : 0);
                 int dy = tr.facing == 0 ? 1 : (tr.facing == 1 ? -1 : 0);
@@ -728,8 +746,8 @@ public final class MinimapWidget {
 
         for (int i = 0; i < this.liveNpcs.size(); i++) {
             LiveMarker npc = this.liveNpcs.get(i);
-            float nTileX = (float)npc.x + 0.5f;
-            float nTileY = (float)npc.y + 0.5f;
+            float nTileX = (float)npc.x - meta.originX + 0.5f;
+            float nTileY = (float)npc.y - meta.originY - 0.5f;
             if (nTileX >= viewLeft && nTileX <= viewLeft + viewW && nTileY >= viewTop && nTileY <= viewTop + viewH) {
                 float nX = imgX + ((nTileX - viewLeft) / viewW) * imgW;
                 float nY = imgY + (1.0f - (nTileY - viewTop) / viewH) * imgH;
@@ -741,8 +759,8 @@ public final class MinimapWidget {
 
         for (int i = 0; i < this.liveCutTrees.size(); i++) {
             LiveMarker tree = this.liveCutTrees.get(i);
-            float tileX = (float)tree.x + 0.5f;
-            float tileY = (float)tree.y + 0.5f;
+            float tileX = (float)tree.x - meta.originX + 0.5f;
+            float tileY = (float)tree.y - meta.originY - 0.5f;
             if (tileX >= viewLeft && tileX <= viewLeft + viewW && tileY >= viewTop && tileY <= viewTop + viewH) {
                 float x = imgX + ((tileX - viewLeft) / viewW) * imgW;
                 float y = imgY + (1.0f - (tileY - viewTop) / viewH) * imgH;
@@ -754,8 +772,8 @@ public final class MinimapWidget {
 
         for (int i = 0; i < this.livePokeballs.size(); i++) {
             LiveMarker pb = this.livePokeballs.get(i);
-            float pbTileX = (float)pb.x + 0.5f;
-            float pbTileY = (float)pb.y + 0.5f;
+            float pbTileX = (float)pb.x - meta.originX + 0.5f;
+            float pbTileY = (float)pb.y - meta.originY - 0.5f;
             if (pbTileX >= viewLeft && pbTileX <= viewLeft + viewW && pbTileY >= viewTop && pbTileY <= viewTop + viewH) {
                 float pbX = imgX + ((pbTileX - viewLeft) / viewW) * imgW;
                 float pbY = imgY + (1.0f - (pbTileY - viewTop) / viewH) * imgH;
@@ -770,8 +788,8 @@ public final class MinimapWidget {
 
         for (int i = 0; i < this.livePlayers.size(); i++) {
             LiveMarker pl = this.livePlayers.get(i);
-            float plTileX = (float)pl.x + 0.5f;
-            float plTileY = (float)pl.y + 0.5f;
+            float plTileX = (float)pl.x - meta.originX + 0.5f;
+            float plTileY = (float)pl.y - meta.originY - 0.5f;
             if (plTileX >= viewLeft && plTileX <= viewLeft + viewW && plTileY >= viewTop && plTileY <= viewTop + viewH) {
                 float plX = imgX + ((plTileX - viewLeft) / viewW) * imgW;
                 float plY = imgY + (1.0f - (plTileY - viewTop) / viewH) * imgH;
@@ -789,12 +807,13 @@ public final class MinimapWidget {
             float playerX = imgX + u * imgW;
             float playerY = imgY + (1.0f - vTop) * imgH;
             double phase = 0.5 + 0.5 * Math.sin((double)(System.currentTimeMillis() % 6283L) * 0.005);
-            float haloR = 5.4f + (float)phase * 2.2f;
+            float haloR = 6.2f + (float)phase * 2.2f;
             this.pulseColor.a = 0.24f + (float)phase * 0.22f;
             l2.c(this.pulseColor, playerX, playerY, haloR);
-            l2.c(PLAYER_DARK, playerX, playerY, 4.1f);
-            l2.c(PLAYER_RING, playerX, playerY, 3.0f);
-            l2.c(PLAYER_CORE, playerX, playerY, 2.0f);
+            l2.c(PLAYER_DARK, playerX, playerY, 5.4f);
+            l2.c(PLAYER_HEAD_SKIN, playerX, playerY - 0.75f, 3.85f);
+            l2.b(PLAYER_RING, playerX - 4.0f, playerY + 0.6f, 8.0f, 3.1f);
+            l2.b(Color.WHITE, playerX - 1.6f, playerY + 1.5f, 3.2f, 1.05f);
         }
 
         // Top-right compass badge ("N")
@@ -1197,6 +1216,17 @@ public final class MinimapWidget {
                     aaMapField = fMap;
                     aaEntitiesField = fEntities;
                     aaTrainersField = fTrainers;
+                    try {
+                        java.lang.reflect.Method mBank = aaCls.getDeclaredMethod("A");
+                        java.lang.reflect.Method mMap = aaCls.getDeclaredMethod("B");
+                        if (mBank.getReturnType() == Integer.TYPE && mMap.getReturnType() == Integer.TYPE) {
+                            mBank.setAccessible(true);
+                            mMap.setAccessible(true);
+                            aaBankMethod = mBank;
+                            aaMapMethod = mMap;
+                        }
+                    } catch (Throwable ignored) {
+                    }
                 } catch (Throwable ignored) {
                 }
             }
@@ -1205,9 +1235,6 @@ public final class MinimapWidget {
             }
             int liveBank = aaBankField.getInt(app);
             int liveMap = aaMapField.getInt(app);
-            if (liveBank != bank || liveMap != map) {
-                return;
-            }
             Object entitiesObj = aaEntitiesField.get(app);
             if (!(entitiesObj instanceof Map)) {
                 return;
@@ -1233,7 +1260,7 @@ public final class MinimapWidget {
                     if (ent == null || !ensureEntityMethods(ent) || !ensureTrainerMethods(trInfo)) {
                         continue;
                     }
-                    if (!((Boolean)entMatchMapMethod.invoke(ent, bank, map)).booleanValue()) {
+                    if (!((Boolean)entMatchMapMethod.invoke(ent, liveBank, liveMap)).booleanValue()) {
                         continue;
                     }
                     if (key instanceof Number) {
@@ -1265,7 +1292,7 @@ public final class MinimapWidget {
                 if (!((Boolean)entMatchMapMethod.invoke(ent, bank, map)).booleanValue()) {
                     continue;
                 }
-                if (entSignMethod != null && ((Boolean)entSignMethod.invoke(ent)).booleanValue()) {
+                if (entSignMethod != null && entSignMethod.getReturnType() == Boolean.TYPE && ((Boolean)entSignMethod.invoke(ent)).booleanValue()) {
                     continue;
                 }
                 int px = ((Integer)entPosXMethod.invoke(ent)).intValue();
@@ -1364,7 +1391,11 @@ public final class MinimapWidget {
             return true;
         }
         try {
-            entMatchMapMethod = cls.getMethod("a", Integer.TYPE, Integer.TYPE);
+            try {
+                entMatchMapMethod = cls.getMethod("b", Integer.TYPE, Integer.TYPE);
+            } catch (Throwable ignored) {
+                entMatchMapMethod = cls.getMethod("a", Integer.TYPE, Integer.TYPE);
+            }
             entPosXMethod = cls.getMethod("b");
             entPosYMethod = cls.getMethod("c");
             entFacingMethod = cls.getMethod("d");
@@ -1453,7 +1484,9 @@ public final class MinimapWidget {
                 float h = parseFloatSafe(parts[4]);
                 String path = parts[5];
                 String enc = parts[6];
-                this.maps.put(key, new MapMeta(displayName, region, w, h, path, enc));
+                float ox = parts.length >= 9 ? parseFloatSafe(parts[7]) : 0.0f;
+                float oy = parts.length >= 9 ? parseFloatSafe(parts[8]) : 0.0f;
+                this.maps.put(key, new MapMeta(displayName, region, w, h, path, enc, ox, oy));
             }
         } catch (Throwable ignored) {
         }
