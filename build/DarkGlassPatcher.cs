@@ -1090,14 +1090,14 @@ namespace MonMMOPatcher
             string index = Path.Combine(baked, "ui", "battle", "species", "index.json");
             if (!File.Exists(index)) throw new InvalidOperationException("MonMMO game data not found at " + baked);
 
+            bool mergeBattleIndex = false;
             if (!string.IsNullOrEmpty(p.IndexSha))
             {
                 string indexBak = Path.Combine(bak, "ui", "battle", "species", "index.json");
                 bool already = File.Exists(indexBak) && Sha256(indexBak) == p.IndexSha;
                 if (Sha256(index) != p.IndexSha && !already)
                 {
-                    throw new InvalidOperationException(p.DisplayName + ": the game's battle sprite index changed since this package was made " +
-                        "(the launcher probably updated the game). Nothing was changed. Convert the .mod again for this game version.");
+                    mergeBattleIndex = true;
                 }
             }
 
@@ -1143,6 +1143,22 @@ namespace MonMMOPatcher
                     {
                         added.Add(rel);
                     }
+                    if (mergeBattleIndex && rel.Equals("ui/battle/species/index.json", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string liveJson = File.ReadAllText(dst, Encoding.UTF8);
+                        if (!File.Exists(b) || !liveJson.Contains("\"shinyAuraMod\""))
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(b));
+                            File.Copy(dst, b, true);
+                            backedUp++;
+                        }
+                        string modJson;
+                        using (StreamReader sr = new StreamReader(entry.Open(), Encoding.UTF8)) modJson = sr.ReadToEnd();
+                        MergeBattleSpeciesIndex(dst, liveJson, modJson);
+                        log(p.DisplayName + ": merged shiny animations into current battle sprite index.");
+                        n++;
+                        continue;
+                    }
                     Directory.CreateDirectory(Path.GetDirectoryName(dst));
                     entry.ExtractToFile(dst, true);
                     n++;
@@ -1155,6 +1171,46 @@ namespace MonMMOPatcher
             }
             progress(100);
             log(p.DisplayName + ": installed " + n + " files, " + backedUp + " originals backed up to " + p.BackupDir + ".");
+        }
+
+        private static void MergeBattleSpeciesIndex(string dstPath, string liveJson, string modJson)
+        {
+            var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            var liveRoot = js.Deserialize<Dictionary<string, object>>(liveJson);
+            var modRoot = js.Deserialize<Dictionary<string, object>>(modJson);
+            if (liveRoot == null || modRoot == null) return;
+            object modFlag;
+            if (modRoot.TryGetValue("shinyAuraMod", out modFlag))
+            {
+                liveRoot["shinyAuraMod"] = modFlag;
+            }
+            string[] sections = new[] { "sprites", "femaleSprites" };
+            string[] keys = new[] { "shinyAnim", "backShinyAnim", "backAnim" };
+            foreach (string sec in sections)
+            {
+                object liveSecObj, modSecObj;
+                if (!liveRoot.TryGetValue(sec, out liveSecObj) || !modRoot.TryGetValue(sec, out modSecObj)) continue;
+                var liveSec = liveSecObj as Dictionary<string, object>;
+                var modSec = modSecObj as Dictionary<string, object>;
+                if (liveSec == null || modSec == null) continue;
+                foreach (var kv in modSec)
+                {
+                    object liveEntObj;
+                    if (!liveSec.TryGetValue(kv.Key, out liveEntObj)) continue;
+                    var liveEnt = liveEntObj as Dictionary<string, object>;
+                    var modEnt = kv.Value as Dictionary<string, object>;
+                    if (liveEnt == null || modEnt == null) continue;
+                    foreach (string k in keys)
+                    {
+                        object v;
+                        if (modEnt.TryGetValue(k, out v))
+                        {
+                            liveEnt[k] = v;
+                        }
+                    }
+                }
+            }
+            File.WriteAllText(dstPath, js.Serialize(liveRoot), Encoding.UTF8);
         }
 
         public static void Uninstall(string gameRoot, ModPackage p, Action<string> log)
