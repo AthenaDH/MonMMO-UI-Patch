@@ -204,11 +204,12 @@ def main():
             written.extend(["com/monmmo/client/z/g/ew.class", "com/monmmo/client/z/g/ev.class"])
 
         asset_count = bundle_minimap_assets(zout)
+        badge_count = bundle_badge_assets(zout)
         with zipfile.ZipFile(CLIENT_JAR, "r") as zin:
             skin_count = bundle_battle_skin(zout, zin)
             marks_count = bundle_mon_marks(zout, zin)
 
-    print(f"Built {DIST_JAR} ({DIST_JAR.stat().st_size:,} bytes, {len(written)} classes, {asset_count} minimap assets, {skin_count} battle skin files, {marks_count} shiny/alpha mark files)")
+    print(f"Built {DIST_JAR} ({DIST_JAR.stat().st_size:,} bytes, {len(written)} classes, {asset_count} minimap assets, {badge_count} badge icons, {skin_count} battle skin files, {marks_count} shiny/alpha mark files)")
 
 
 BATTLE_SKIN_DIR = Path(__file__).resolve().parent.parent / "assets" / "battle-skin"
@@ -332,6 +333,29 @@ def bundle_minimap_assets(zout: zipfile.ZipFile) -> int:
     for png in sorted(minimaps_dir.glob("*.png")):
         zout.write(png, f"darkglass/minimaps/{png.name}", compress_type=zipfile.ZIP_STORED)
         count += 1
+    return count
+
+
+BADGES_DIR = Path(__file__).resolve().parent.parent / "pokemon_pixel_badges_transparent"
+BADGE_REGIONS = (
+    (0, "Kanto", ("Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth")),
+    (1, "Hoenn", ("Stone", "Knuckle", "Dynamo", "Heat", "Balance", "Feather", "Mind", "Rain")),
+    (2, "Unova", ("Trio", "Basic", "Insect", "Bolt", "Quake", "Jet", "Freeze", "Legend")),
+    (3, "Sinnoh", ("Coal", "Forest", "Cobble", "Fen", "Relic", "Mine", "Icicle", "Beacon")),
+    (4, "Johto", ("Zephyr", "Hive", "Plain", "Fog", "Storm", "Mineral", "Glacier", "Rising")),
+)
+
+
+def bundle_badge_assets(zout: zipfile.ZipFile) -> int:
+    if not BADGES_DIR.is_dir():
+        return 0
+    count = 0
+    for region_idx, prefix, names in BADGE_REGIONS:
+        for slot_idx, badge_name in enumerate(names):
+            src = BADGES_DIR / f"{prefix}_{slot_idx + 1:02d}_{badge_name}_Badge.png"
+            if src.is_file():
+                zout.write(src, f"darkglass/badges/{region_idx}-{slot_idx}.png", compress_type=zipfile.ZIP_STORED)
+                count += 1
     return count
 
 

@@ -270,6 +270,11 @@ public final class MergeStock {
                             mb.with(me);
                         }
                     });
+                } else if (internalName.equals("com/monmmo/client/z/cz")
+                        && element instanceof MethodModel mm
+                        && mm.methodName().stringValue().equals("<init>")
+                        && mm.methodType().stringValue().equals("(Lcom/monmmo/client/ab/le;Lcom/monmmo/client/ab/kj;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V")) {
+                    methods.remove(mm.methodName().stringValue() + mm.methodType().stringValue());
                 } else {
                     builder.with(element);
                 }
@@ -280,7 +285,25 @@ public final class MergeStock {
             }
             for (MethodModel method : stock.methods()) {
                 String key = method.methodName().stringValue() + method.methodType().stringValue();
-                if (!methods.contains(key)) builder.with(method);
+                if (!methods.contains(key)) {
+                    if (internalName.equals("com/monmmo/client/z/cz")
+                            && method.methodName().stringValue().equals("<init>")
+                            && method.methodType().stringValue().equals("(Lcom/monmmo/client/ab/le;Lcom/monmmo/client/ab/kj;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V")) {
+                        String nineArgDesc = "(Lcom/monmmo/client/ab/le;Lcom/monmmo/client/ab/kj;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V";
+                        builder.withMethodBody("<init>",
+                                MethodTypeDesc.ofDescriptor(method.methodType().stringValue()),
+                                ClassFile.ACC_PUBLIC,
+                                cb -> {
+                                    for (int i = 0; i <= 9; i++) {
+                                        cb.aload(i);
+                                    }
+                                    cb.invokespecial(ClassDesc.ofInternalName("com/monmmo/client/z/cz"), "<init>", MethodTypeDesc.ofDescriptor(nineArgDesc));
+                                    cb.return_();
+                                });
+                        continue;
+                    }
+                    builder.with(method);
+                }
             }
         });
     }

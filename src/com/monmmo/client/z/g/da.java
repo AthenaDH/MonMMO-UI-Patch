@@ -24,6 +24,7 @@ import com.badlogic.gdx.ApplicationListener;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
@@ -44,6 +45,8 @@ import com.monmmo.client.z.h.t;
 import com.monmmo.client.z.l;
 import com.monmmo.client.z.l.an;
 import com.monmmo.client.z.m;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.time.LocalDate;
@@ -113,6 +116,7 @@ public final class da {
     private static volatile com.monmmo.client.z.l.a row0Bounds;
     private static volatile com.monmmo.client.z.l.a partyCogBounds;
     private static final List<PartyHitRow> partyHitRows = new ArrayList<PartyHitRow>();
+    private static final HashMap<String, Texture> pixelBadgeCache = new HashMap<String, Texture>();
     private final HashMap<Texture, TextureRegion> pokeIconRegions = new HashMap<Texture, TextureRegion>();
 
     private static final class PartyHitRow {
@@ -556,7 +560,7 @@ public final class da {
                 } else if (!earned) {
                     l2.a(slotFill, slotBorder, bx - 1.0f, badgeY - 1.0f, badgeSize + 2.0f, badgeSize + 2.0f, 5.0f, 0.8f);
                 }
-                Texture bTex = tables != null ? tables.b(badgeRegion, i) : null;
+                Texture bTex = resolvePixelBadge(badgeRegion, i, tables);
                 if (bTex != null) {
                     if (earned) {
                         float bcx = bx + badgeSize * 0.5f;
@@ -675,11 +679,11 @@ public final class da {
                         drawLeaderStar(l2, mNameX + mDrawnNameW + 4.0f * tScale, my + (memberRowH - sSize) * 0.5f, sSize, moneyColor, mTextScale);
                     }
 
-                    if (tables != null && mRegion >= 0 && mRegion < 5) {
+                    if (mRegion >= 0 && mRegion < 5) {
                         float mBadgeX = mNameX + mDrawnNameW + (mRow.c() ? 19.0f * tScale : 5.0f * tScale);
                         float mBadgeY = my + (memberRowH - mBadgeSize) * 0.5f;
                         for (int bi2 = 0; bi2 < mBadgeCount; bi2++) {
-                            Texture mb = tables.b(mRegion, bi2);
+                            Texture mb = resolvePixelBadge(mRegion, bi2, tables);
                             if (mb == null) continue;
                             float mx = mBadgeX + (float)bi2 * (mBadgeSize + mBadgeGap);
                             if (mx + mBadgeSize > teamStartX - 2.0f * tScale) break;
@@ -906,6 +910,42 @@ public final class da {
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    private static Texture resolvePixelBadge(int region, int slot, m tables) {
+        int r = region;
+        int s = slot;
+        if (r == 4 && s >= 8) {
+            r = 0;
+            s -= 8;
+        }
+        String key = r + "-" + s;
+        if (pixelBadgeCache.containsKey(key)) {
+            Texture cached = pixelBadgeCache.get(key);
+            if (cached != null) return cached;
+            return tables != null ? tables.b(region, slot) : null;
+        }
+        Texture loaded = null;
+        try (InputStream in = da.class.getResourceAsStream("/darkglass/badges/" + key + ".png")) {
+            if (in != null) {
+                ByteArrayOutputStream baos = new ByteArrayOutputStream();
+                byte[] buf = new byte[4096];
+                int n;
+                while ((n = in.read(buf)) >= 0) {
+                    if (n > 0) baos.write(buf, 0, n);
+                }
+                byte[] bytes = baos.toByteArray();
+                Pixmap pm = new Pixmap(bytes, 0, bytes.length);
+                loaded = new Texture(pm);
+                loaded.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+                pm.dispose();
+            }
+        } catch (Throwable ignored) {
+            loaded = null;
+        }
+        pixelBadgeCache.put(key, loaded);
+        if (loaded != null) return loaded;
+        return tables != null ? tables.b(region, slot) : null;
     }
 
     private static m resolveHudTables() {
