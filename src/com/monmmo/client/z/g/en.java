@@ -79,7 +79,7 @@ public final class en {
         bs3.f().set(Color.valueOf((String)"374375"));
         bs3.g().set(Color.valueOf((String)"f3f6fc"));
         bs3.h().set(Color.valueOf((String)"9aa6c4"));
-        bs3.i().set(e);
+        bs3.i().set(h);
         bs3.j().set(Color.valueOf((String)"f98093"));
         bs3.k().set(Color.valueOf((String)"181e38"));
         bs3.l().set(Color.valueOf((String)"181e38"));
@@ -117,6 +117,9 @@ public final class en {
         float f2 = a2.c() - db2.d();
         float f3 = l2.a(string, db2.G()) <= f2 ? db2.G() : db2.H();
         l2.c(color2, l2.a(string, f2, f3), a2.a() + a2.c() / 2.0f, dj.a.a(l2, a2, f3), f3);
+        if (bl2 && a2.c() > 30.0f) {
+            l2.a(h, a2.a() + 4.0f, a2.b() + a2.d() - 2.2f, Math.max(1.0f, a2.c() - 8.0f), 2.0f, 1.0f);
+        }
         if (bl3) {
             aw2.a(a2, (arg_0, arg_1) -> en.a(function0, ((Number)arg_0).floatValue(), ((Number)arg_1).floatValue()));
         }
@@ -354,4 +357,3 @@ public final class en {
         }
     }
 }
-

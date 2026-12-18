@@ -133,6 +133,11 @@ public final class bi {
         return slot != null && a.a(slot);
     }
 
+    public final int getMemberRegion(long memberId) {
+        gv.c member = this.b.a(memberId);
+        return member != null ? member.d() : -1;
+    }
+
     public final void openPartySettings() {
         this.e.d();
     }
@@ -894,4 +899,3 @@ public final class bi {
         }
     }
 }
-

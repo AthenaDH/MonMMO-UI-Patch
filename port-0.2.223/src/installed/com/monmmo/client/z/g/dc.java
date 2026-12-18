@@ -368,12 +368,18 @@ public final class dc {
         float f7 = 28.0f * f2;
         float f8 = bl ? (4.0f + (float)list.size() * 28.0f + (float)Math.max(0, list.size() - 1) * 3.0f + 5.0f) * f2 : 0.0f;
         float f9 = f4 + f8;
-        float f10 = RangesKt.coerceIn(f4 - 22.0f * f2, 16.0f * f2, 20.0f * f2);
-        float f11 = 8.0f * f10 + 7.0f * (3.0f * f2);
+        float f10 = RangesKt.coerceIn(f4 - 22.0f * f2, 16.0f * f2, 24.0f * f2);
+        int dgCount = 8;
+        an dgCountTrainer = dc.resolveHudTrainer();
+        if (dgCountTrainer != null) {
+            List dgCountFlags = dgCountTrainer.h(dgCountTrainer.c() >= 0 ? dgCountTrainer.c() : 0);
+            if (dgCountFlags != null && !dgCountFlags.isEmpty()) dgCount = dgCountFlags.size();
+        }
+        float f11 = (float)dgCount * f10 + (float)Math.max(0, dgCount - 1) * (3.0f * f2);
         float f12 = f4 - 12.0f * f2;
         float f13 = 41.0f * f2 + f12 + Math.max(this.l * f2, 52.0f * f2) + f6 + f11 + (this.m > 0.0f ? 14.0f * f2 + this.m * f2 : 0.0f) + f5;
         if (bl) {
-            f = 274.0f * f2;
+            f = 454.0f * f2;
             f13 = Math.max(f13, f);
         }
         f = Math.max(300.0f, a2.c() * 0.72f);
@@ -501,9 +507,15 @@ public final class dc {
             String string3 = string.length() > 0 ? String.valueOf(Character.toUpperCase(string.charAt(0))) : "T";
             l2.c(this.i().g(), string3, a5.a() + a5.c() / 2.0f, dm.a.a(l2, a5, f13), f13);
         }
-        f11 = RangesKt.coerceIn(a2.d() - 22.0f * f12, 16.0f * f12, 20.0f * f12);
+        f11 = RangesKt.coerceIn(a2.d() - 22.0f * f12, 16.0f * f12, 24.0f * f12);
         f10 = 3.0f * f12;
-        f9 = 8.0f * f11 + 7.0f * f10;
+        int dgSlotCount = 8;
+        an dgCountTrainer2 = dc.resolveHudTrainer();
+        if (dgCountTrainer2 != null) {
+            List dgCountFlags2 = dgCountTrainer2.h(dgCountTrainer2.c() >= 0 ? dgCountTrainer2.c() : 0);
+            if (dgCountFlags2 != null && !dgCountFlags2.isEmpty()) dgSlotCount = dgCountFlags2.size();
+        }
+        f9 = (float)dgSlotCount * f11 + (float)Math.max(0, dgSlotCount - 1) * f10;
         f8 = bl2 ? 22.0f * f12 : 0.0f;
         boolean bl3 = bl2 && bi2.isSelfLeader();
         f7 = bl3 ? 14.0f * f12 : 0.0f;
@@ -536,8 +548,9 @@ public final class dc {
         Color color11 = new Color(0.34f, 0.375f, 0.52f, 0.4f);
         Color color12 = new Color(0.243f, 0.192f, 0.408f, 0.72f);
         Color color13 = new Color(0.741f, 0.604f, 1.0f, 0.92f);
+        float dgPulse = 0.5f + 0.5f * (float)Math.sin((double)(System.currentTimeMillis() % 2400L) * 2.0 * Math.PI / 2400.0);
         int n2 = -1;
-        for (int i2 = 0; i2 < 8; ++i2) {
+        for (int i2 = 0; i2 < dgSlotCount; ++i2) {
             boolean bl4;
             com.monmmo.client.z.l.a a6;
             f3 = f6 + (float)i2 * (f11 + f10);
@@ -555,7 +568,12 @@ public final class dc {
             Object object3 = object2 = m2 != null ? m2.b(n, i2) : null;
             if (object2 != null) {
                 if (bl) {
-                    l2.b((Texture)object2, f3, f4, f11, f11);
+                    float bcx = f3 + f11 * 0.5f;
+                    float bcy = f4 + f11 * 0.5f;
+                    float glow = f11 + (4.5f + 2.5f * dgPulse) * f12;
+                    l2.a(new Color(0.58f, 0.47f, 1.0f, 0.10f + 0.17f * dgPulse), bcx - glow * 0.5f, bcy - glow * 0.5f, glow, glow, glow * 0.5f);
+                    float pulseSize = f11 * (1.0f + 0.045f * dgPulse);
+                    l2.b((Texture)object2, bcx - pulseSize * 0.5f, bcy - pulseSize * 0.5f, pulseSize, pulseSize);
                     continue;
                 }
                 l2.a(new TextureRegion((Texture)object2), f3, f4, f11, f11, color9);
@@ -599,6 +617,9 @@ public final class dc {
             float f30 = 20.5f * f12;
             float f31 = 19.0f * f12;
             float f32 = 6.0f * f30;
+            float dgBadgeSize = Math.max(8.0f, 12.0f * f12);
+            float dgBadgeGap = Math.max(1.0f, 2.0f * f12);
+            float dgBadgesW = 8.0f * dgBadgeSize + 7.0f * dgBadgeGap;
             f2 = RangesKt.coerceIn(this.j().H() * 0.94f * f12, 0.62f, 1.35f);
             color2 = new Color(0.145f, 0.165f, 0.285f, 0.92f);
             object = new Color(0.475f, 0.498f, 0.627f, 0.72f);
@@ -645,14 +666,31 @@ public final class dc {
                 f37 = a4.f() - 10.0f * f12 - f32;
                 f36 = a9.f() + 8.0f * f12;
                 f35 = c2.c() ? 13.0f * f12 : 0.0f;
-                f34 = RangesKt.coerceAtLeast(f37 - 8.0f * f12 - f35 - f36, 32.0f);
+                int dgRegion = dc.partyMemberRegion(bi2, c2.a());
+                int dgBadgeCount = dgRegion == 4 ? 16 : 8;
+                dgBadgesW = (float)dgBadgeCount * dgBadgeSize + (float)Math.max(0, dgBadgeCount - 1) * dgBadgeGap;
+                f34 = RangesKt.coerceAtLeast(f37 - 8.0f * f12 - f35 - dgBadgesW - 5.0f * f12 - f36, 32.0f);
                 String string8 = l2.a(string5, f34, f2);
                 f33 = dm.a.a(l2, a8, f2);
                 l2.a(bl10 ? color7 : color15, string8, f36, f33, f2);
+                float dgNameW = Math.min(f34, l2.a(string8, f2));
                 if (c2.c()) {
-                    float f42 = Math.min(f34, l2.a(string8, f2));
+                    float f42 = dgNameW;
                     float f43 = 11.0f * f12;
                     dc.drawLeaderStar(l2, f36 + f42 + 4.0f * f12, f38 + (f3 - f43) * 0.5f, f43, color8, f2);
+                }
+                if (m2 != null && dgRegion >= 0 && dgRegion < 5) {
+                    float dgBadgeX = f36 + dgNameW + (c2.c() ? 19.0f * f12 : 5.0f * f12);
+                    float dgBadgeY = f38 + (f3 - dgBadgeSize) * 0.5f;
+                    for (int bi3 = 0; bi3 < dgBadgeCount; bi3++) {
+                        Texture dgBadge = m2.b(dgRegion, bi3);
+                        if (dgBadge == null) continue;
+                        float dgBx = dgBadgeX + (float)bi3 * (dgBadgeSize + dgBadgeGap);
+                        if (dgBx + dgBadgeSize > f37 - 2.0f * f12) break;
+                        float dgGlow = dgBadgeSize + (2.5f + 1.8f * dgPulse) * f12;
+                        l2.a(new Color(0.58f, 0.47f, 1.0f, 0.11f + 0.17f * dgPulse), dgBx + dgBadgeSize * 0.5f - dgGlow * 0.5f, dgBadgeY + dgBadgeSize * 0.5f - dgGlow * 0.5f, dgGlow, dgGlow, dgGlow * 0.5f);
+                        l2.a(new TextureRegion(dgBadge), dgBx, dgBadgeY, dgBadgeSize, dgBadgeSize, bl10 ? Color.WHITE : new Color(1.0f, 1.0f, 1.0f, 0.50f));
+                    }
                 }
                 if (!bl10) {
                     l2.b(color15, "offline", a4.f() - 12.0f * f12, f33, f2 * 0.92f);
@@ -689,10 +727,13 @@ public final class dc {
             }
         }
         HudLayout.drawControls((l)l2, (String)"trainer");
-        if (n2 >= 0 && n2 < 8) {
+        if (n2 >= 0 && n2 < dgSlotCount) {
             com.monmmo.client.z.l.a a10 = badgeSlotBounds[n2];
             boolean bl12 = list2 != null && n2 < list2.size() && Boolean.TRUE.equals(list2.get(n2));
-            String string9 = n < TRAINER_BADGE_NAMES.length ? TRAINER_BADGE_NAMES[n][n2] + " Badge" : "Badge " + (n2 + 1);
+            String string9;
+            if (n == 4 && n2 >= 8 && n2 - 8 < TRAINER_BADGE_NAMES[0].length) string9 = TRAINER_BADGE_NAMES[0][n2 - 8] + " Badge";
+            else if (n >= 0 && n < TRAINER_BADGE_NAMES.length && n2 < TRAINER_BADGE_NAMES[n].length) string9 = TRAINER_BADGE_NAMES[n][n2] + " Badge";
+            else string9 = "Badge " + (n2 + 1);
             float f48 = RangesKt.coerceIn(this.j().H() * 0.9f, 0.68f, 0.86f);
             float f49 = l2.a(string9, f48) + 14.0f;
             float f50 = l2.a(f48) + 8.0f;
@@ -732,6 +773,29 @@ public final class dc {
         }
         catch (Throwable throwable) {
             return Collections.emptyList();
+        }
+    }
+
+    private static int partyMemberRegion(bi host, long memberId) {
+        if (host == null) {
+            return -1;
+        }
+        try {
+            java.lang.reflect.Field field = bi.class.getDeclaredField("b");
+            field.setAccessible(true);
+            Object roster = field.get(host);
+            if (roster == null) {
+                return -1;
+            }
+            Object member = roster.getClass().getMethod("a", long.class).invoke(roster, memberId);
+            if (member == null) {
+                return -1;
+            }
+            Object region = member.getClass().getMethod("d").invoke(member);
+            return region instanceof Number ? ((Number)region).intValue() : -1;
+        }
+        catch (Throwable ignored) {
+            return -1;
         }
     }
 
@@ -954,7 +1018,7 @@ public final class dc {
 
     static {
         TRAINER_BADGE_NAMES = new String[][]{{"Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth"}, {"Stone", "Knuckle", "Dynamo", "Heat", "Balance", "Feather", "Mind", "Rain"}, {"Trio", "Basic", "Insect", "Bolt", "Quake", "Jet", "Freeze", "Legend"}, {"Coal", "Forest", "Cobble", "Fen", "Relic", "Mine", "Icicle", "Beacon"}, {"Zephyr", "Hive", "Plain", "Fog", "Storm", "Mineral", "Glacier", "Rising"}};
-        badgeSlotBounds = new com.monmmo.client.z.l.a[8];
+        badgeSlotBounds = new com.monmmo.client.z.l.a[16];
         lastHudVpW = 1280.0f;
         lastHudVpH = 720.0f;
         lastPointerX = -1.0f;
@@ -1451,4 +1515,3 @@ public final class dc {
         }
     }
 }
-

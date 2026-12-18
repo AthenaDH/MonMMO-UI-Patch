@@ -56,7 +56,7 @@ public final class ab {
         float pw = Math.max(a2.c() - padX * 2.0f, 1.0f);
         float py = a2.b() + 1.0f;
         float ph = Math.max(f5 - 2.0f, 1.0f);
-        Color fill = bl2 ? aw2.a(0.235f, 0.188f, 0.408f, 0.90f) : (bl3 ? aw2.a(0.155f, 0.185f, 0.340f, 0.78f) : aw2.a(0.082f, 0.098f, 0.188f, 0.58f));
+        Color fill = bl2 ? aw2.a(0.365f, 0.208f, 0.745f, 0.96f) : (bl3 ? aw2.a(0.155f, 0.185f, 0.340f, 0.78f) : aw2.a(0.082f, 0.098f, 0.188f, 0.58f));
         Color border = bl2 ? aw2.a(color.r, color.g, color.b, 0.80f) : (bl3 ? aw2.a(0.741f, 0.604f, 1.0f, 0.50f) : aw2.a(0.475f, 0.498f, 0.627f, 0.32f));
         l2.a(fill, border, px, py, pw, ph, 6.0f, bl2 ? 1.25f : 1.0f);
         if (bl2 && pw > 8.0f) {
@@ -71,7 +71,7 @@ public final class ab {
         Intrinsics.checkNotNullParameter((Object)aw2, (String)"");
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
         Intrinsics.checkNotNullParameter((Object)color, (String)"");
-        Color fill = bl2 ? aw2.a(0.220f, 0.180f, 0.388f, 0.88f) : (bl3 ? aw2.a(0.155f, 0.185f, 0.340f, 0.78f) : aw2.a(0.082f, 0.098f, 0.188f, 0.72f));
+        Color fill = bl2 ? aw2.a(0.365f, 0.208f, 0.745f, 0.96f) : (bl3 ? aw2.a(0.155f, 0.185f, 0.340f, 0.78f) : aw2.a(0.082f, 0.098f, 0.188f, 0.72f));
         Color border = bl2 ? aw2.a(color.r, color.g, color.b, 0.95f) : (bl3 ? aw2.a(0.741f, 0.604f, 1.0f, 0.68f) : aw2.a(0.475f, 0.498f, 0.627f, 0.42f));
         l2.a(fill, border, a2.a(), a2.b(), a2.c(), a2.d(), 7.0f, bl2 ? 1.5f : 1.0f);
     }
@@ -91,7 +91,7 @@ public final class ab {
         Intrinsics.checkNotNullParameter((Object)aw2, (String)"");
         Intrinsics.checkNotNullParameter((Object)a2, (String)"");
         Intrinsics.checkNotNullParameter((Object)color, (String)"");
-        Color fill = bl2 ? aw2.a(0.235f, 0.188f, 0.408f, 0.88f) : (bl3 ? aw2.a(0.155f, 0.185f, 0.340f, 0.76f) : aw2.a(0.082f, 0.098f, 0.188f, 0.58f));
+        Color fill = bl2 ? aw2.a(0.365f, 0.208f, 0.745f, 0.96f) : (bl3 ? aw2.a(0.155f, 0.185f, 0.340f, 0.76f) : aw2.a(0.082f, 0.098f, 0.188f, 0.58f));
         Color border = bl2 ? aw2.a(color.r, color.g, color.b, 0.88f) : (bl3 ? aw2.a(0.741f, 0.604f, 1.0f, 0.55f) : aw2.a(0.475f, 0.498f, 0.627f, 0.38f));
         l2.a(fill, border, a2.a(), a2.b(), a2.c(), a2.d(), 6.0f, bl2 ? 1.25f : 1.0f);
         if (bl2 && a2.c() > 8.0f) {
@@ -138,7 +138,7 @@ public final class ab {
         if (!bl2) {
             return;
         }
-        l2.a(aw2.a(0.240f, 0.188f, 0.415f, 0.84f), aw2.a(color.r, color.g, color.b, 0.85f), a2.a(), a2.b(), a2.c(), a2.d(), 7.0f, 1.25f);
+        l2.a(aw2.a(0.365f, 0.208f, 0.745f, 0.96f), aw2.a(color.r, color.g, color.b, 0.85f), a2.a(), a2.b(), a2.c(), a2.d(), 7.0f, 1.25f);
         if (a2.d() > 8.0f) {
             l2.a(color, a2.a() + 2.0f, a2.b() + 4.0f, 3.0f, Math.max(a2.d() - 8.0f, 2.0f), 1.5f);
         }
@@ -151,4 +151,3 @@ public final class ab {
         this.b(l2, aw2, a2);
     }
 }
-

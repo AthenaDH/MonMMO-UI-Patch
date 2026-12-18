@@ -140,6 +140,18 @@ implements cp {
     private static final Color U = new Color(0.424f, 0.933f, 0.667f, 1.0f);
     private static final Color V = new Color(0.424f, 0.933f, 0.667f, 0.28f);
     private static final Color W = new Color(1.0f, 1.0f, 1.0f, 0.45f);
+    private static final Color DG_ACCENT = new Color(0.365f, 0.208f, 0.745f, 1.0f);
+    private static final Color DG_ACCENT_FILL = new Color(0.365f, 0.208f, 0.745f, 0.96f);
+    private static final Color DG_ACCENT_BRIGHT = new Color(0.741f, 0.604f, 1.0f, 1.0f);
+    private static final Color DG_ACCENT_DIM = new Color(0.741f, 0.604f, 1.0f, 0.32f);
+    private static final Color DG_ACCENT_SOFT = new Color(0.365f, 0.208f, 0.745f, 0.24f);
+    private static final Color DG_PANEL = new Color(0.055f, 0.075f, 0.14f, 0.95f);
+    private static final Color DG_CARD = new Color(0.085f, 0.11f, 0.2f, 0.9f);
+    private static final Color DG_CARD_DEEP = new Color(0.055f, 0.075f, 0.145f, 0.94f);
+    private static final Color DG_BORDER = new Color(0.26f, 0.31f, 0.48f, 0.85f);
+    private static final Color DG_TEXT = new Color(0.95f, 0.96f, 1.0f, 1.0f);
+    private static final Color DG_MUTED = new Color(0.57f, 0.64f, 0.78f, 1.0f);
+    private static final Color DG_TRACK = new Color(0.15f, 0.19f, 0.31f, 0.9f);
 
     public o(cl cl2, m m2, bs bs2, com.monmmo.client.z.e.d d2, Function3 function3, Function1 function1, boolean bl2, Function4 function4) {
         Intrinsics.checkNotNullParameter((Object)cl2, (String)"");
@@ -156,7 +168,7 @@ implements cp {
         this.h = bl2;
         this.i = function4;
         this.j = fh.c("dex");
-        this.k = "Pokedex";
+        this.k = "Pokédex";
         this.l = true;
         this.m = this.e.a();
         this.n = com.monmmo.client.z.g.o.a.a(this.m);
@@ -432,9 +444,7 @@ implements cp {
         this.y = null;
         ArraysKt.fill$default((Object[])this.K, null, (int)0, (int)0, (int)6, null);
         db db2 = dt2.a();
-        l2.a(this.q.a(0.065f, 0.082f, 0.165f, 0.72f), a2.a(), a2.b(), a2.c(), a2.d(), 8.0f);
-        float topH = Math.min(2.0f, a2.d());
-        l2.a(this.d.i(), a2.a() + 6.0f, a2.e() - topH, Math.max(a2.c() - 12.0f, 1.0f), topH, topH * 0.5f);
+        l2.a(this.q.a(0.045f, 0.065f, 0.125f, 0.97f), this.q.a(0.31f, 0.34f, 0.52f, 0.88f), a2.a(), a2.b(), a2.c(), a2.d(), 14.0f, 1.15f);
         com.monmmo.client.z.l.a a4 = bh.a.b(a2, Math.min(db2.e(), Math.min(a2.c() / 4.0f, a2.d() / 4.0f)));
         this.x = n2 = com.monmmo.client.z.g.n.a.a(a4, db2, this.C);
         com.monmmo.client.z.l.a a5 = n2.c();
@@ -495,11 +505,17 @@ implements cp {
                                 a10 = com.monmmo.client.z.g.o.a(f2, objectRef, 0.0f, 4, null);
                                 com.monmmo.client.z.g.n n2 = this.x;
                                 float f3 = (n2 != null ? n2.a() : false) ? 0.0f : this.L;
-                                float f4 = Math.min(l2.a("Pok\u00e9dex", db2.G()) + db2.e() * 2.0f, a10.c() * 0.5f);
+                                float dgTitleScale = db2.H() * 1.80f;
+                                String dgTitle = "POK\u00c9DEX";
+                                float dgIcon = Math.min(a10.d() * 0.72f, l2.a(dgTitleScale) * 0.86f);
+                                float f4 = Math.min(l2.a(dgTitle, dgTitleScale) + db2.e() * 2.5f + dgIcon, a10.c() * 0.62f);
                                 pair = bh.a.e(a10, f4);
                                 a9 = (com.monmmo.client.z.l.a)pair.component1();
                                 a8 = (com.monmmo.client.z.l.a)pair.component2();
-                                com.monmmo.client.z.g.o.a(this, l2, a9, "Pok\u00e9dex", db2, false, true, 16, null);
+                                float dgTitleX = a9.a() + db2.e();
+                                this.dgPokeball(l2, dgTitleX + dgIcon * 0.5f, a9.e() - a9.d() * 0.5f, dgIcon, DG_ACCENT_BRIGHT);
+                                l2.a(DG_TEXT, dgTitle, dgTitleX + dgIcon + db2.e() * 0.55f, dj.a.a(l2, a9, dgTitleScale), dgTitleScale);
+                                l2.a(DG_ACCENT_BRIGHT, dgTitleX, a9.b() + 1.0f * this.c(db2), Math.min(a9.c() - db2.e() * 2.0f, l2.a(dgTitle, dgTitleScale) + dgIcon), 2.0f * this.c(db2), 1.0f * this.c(db2));
                                 float f5 = Math.min(170.0f * this.c(db2), RangesKt.coerceAtLeast((float)(a8.c() - f3), (float)0.0f));
                                 if (!(f5 > 40.0f)) break block14;
                                 a6 = new com.monmmo.client.z.l.a(a8.f() - f3 - f5, a8.b() + 2.0f, f5, RangesKt.coerceAtLeast((float)(a8.d() - 4.0f), (float)0.0f));
@@ -523,14 +539,14 @@ implements cp {
                                 object3 = string4;
                                 if (string4 != null) break block16;
                             }
-                            object3 = "National";
+                            object3 = "National Dex";
                         }
                         com.monmmo.client.z.g.o.a(o4, l5, a11, (String)object3, db2, this.H == c_.a, null, arg_0 -> com.monmmo.client.z.g.o.a(this, (com.monmmo.client.z.l.a)arg_0), 32, null);
                         this.K[4] = a6;
                     }
                     if ((a10 = com.monmmo.client.z.g.o.a(f2, objectRef, 0.0f, 4, null)).d() >= l2.a(db2.G())) {
                         this.y = a10;
-                        au.a(au.a, l2, this.q, a10, this.u, this.t, this.d, db2, "Search name or #number", false, null, null, 1792, null);
+                        au.a(au.a, l2, this.q, a10, this.u, this.t, this.d, db2, "Search by name or #number...", false, null, null, 1792, null);
                         this.K[0] = a10;
                     }
                     com.monmmo.client.z.l.a a13 = com.monmmo.client.z.g.o.a(f2, objectRef, 0.0f, 4, null);
@@ -538,12 +554,11 @@ implements cp {
                     this.a(l2, a13, CollectionsKt.listOf((Object[])object4), db2, this.c().c().ordinal(), arg_0 -> com.monmmo.client.z.g.o.a(this, ((Number)arg_0).intValue()));
                     this.K[1] = a13;
                     object4 = com.monmmo.client.z.g.o.a(f2, objectRef, 0.0f, 4, null);
-                    pair = bh.a.e((com.monmmo.client.z.l.a)object4, ((com.monmmo.client.z.l.a)object4).c() * 0.36f);
-                    a9 = (com.monmmo.client.z.l.a)pair.component1();
-                    a8 = (com.monmmo.client.z.l.a)pair.component2();
-                    Pair pair2 = bh.a.e(a8, a8.c() * 0.64f);
-                    a6 = (com.monmmo.client.z.l.a)pair2.component1();
-                    a5 = (com.monmmo.client.z.l.a)pair2.component2();
+                    List dgSortCells = bh.a.b((com.monmmo.client.z.l.a)object4, 3);
+                    a9 = (com.monmmo.client.z.l.a)dgSortCells.get(0);
+                    a6 = (com.monmmo.client.z.l.a)dgSortCells.get(1);
+                    a5 = (com.monmmo.client.z.l.a)dgSortCells.get(2);
+                    a8 = a6;
                     a4 = bh.a.a(a9, Math.min(2.0f, a9.c() / 8.0f));
                     o2 = this;
                     l3 = l2;
@@ -590,7 +605,7 @@ implements cp {
             if (list.isEmpty()) {
                 com.monmmo.client.z.g.o.a(this, l2, (com.monmmo.client.z.l.a)object, "No matches. Reset filters to browse.", db2, true, false, 32, null);
             } else if (((com.monmmo.client.z.l.a)object).d() >= l2.a(db2.H())) {
-                ay ay2 = dr.a.a(l2, dt2, this.q, (com.monmmo.client.z.l.a)object, this.r, list.size(), com.monmmo.client.z.g.r.a.a(db2), com.monmmo.client.z.g.r.a.b(db2), db2, arg_0 -> com.monmmo.client.z.g.o.a(this, list, ((Number)arg_0).intValue()), (arg_0, arg_1) -> com.monmmo.client.z.g.o.a(this, l2, list, db2, ((Number)arg_0).intValue(), (com.monmmo.client.z.l.a)arg_1));
+                ay ay2 = dr.a.a(l2, dt2, this.q, (com.monmmo.client.z.l.a)object, this.r, list.size(), com.monmmo.client.z.g.r.a.a(db2) * 1.34f, com.monmmo.client.z.g.r.a.b(db2) * 1.22f, db2, arg_0 -> com.monmmo.client.z.g.o.a(this, list, ((Number)arg_0).intValue()), (arg_0, arg_1) -> com.monmmo.client.z.g.o.a(this, l2, list, db2, ((Number)arg_0).intValue(), (com.monmmo.client.z.l.a)arg_1));
                 boolean bl3 = this.v != ay2.a();
                 this.v = ay2.a();
                 if (this.w || bl3) {
@@ -616,12 +631,15 @@ implements cp {
         boolean bl3 = this.b.c(com.monmmo.baker.k.a.c(n2));
         boolean bl4 = n2 == this.o();
         dr.a.a(l2, this.q, a3, db2, bl4);
+        float dgScale = this.c(db2);
         if (bl4) {
-            this.a(l2, a3, this.d.i(), 2.0f * this.c(db2));
+            l2.a(DG_ACCENT_SOFT, a3.a() + 1.0f, a3.b() + 1.0f, Math.max(a3.c() - 2.0f, 1.0f), Math.max(a3.d() - 2.0f, 1.0f), 7.0f * dgScale);
+            this.a(l2, a3, DG_ACCENT_BRIGHT, 2.2f * dgScale);
+            dgCornerBrackets(l2, a3.a() + 4.0f * dgScale, a3.b() + 4.0f * dgScale, a3.c() - 8.0f * dgScale, a3.d() - 8.0f * dgScale, 10.0f * dgScale, 1.6f * dgScale, DG_ACCENT_BRIGHT);
         } else if (bl3) {
-            this.a(l2, a3, U, 1.5f * this.c(db2));
+            this.a(l2, a3, DG_ACCENT_DIM, 1.0f * dgScale);
         } else {
-            this.a(l2, a3, this.q.a(db2, db2.l()), 1.0f);
+            this.a(l2, a3, DG_BORDER, 0.9f * dgScale);
         }
         float f3 = l2.a(db2.H());
         float f4 = a3.d() >= f3 * 2.2f ? f3 : 0.0f;
@@ -642,7 +660,7 @@ implements cp {
         }
         if (f4 > 0.0f) {
             com.monmmo.client.z.l.a a4 = new com.monmmo.client.z.l.a(a3.a(), a3.b(), a3.c(), f4);
-            l2.c(bl4 ? Color.WHITE : (bl2 ? this.d.g() : this.d.h()), "#" + StringsKt.padStart((String)String.valueOf(com.monmmo.baker.k.a.c(n2)), (int)3, (char)'0'), a3.a() + a3.c() / 2.0f, dj.a.a(l2, a4, db2.H()), db2.H());
+            l2.c(bl4 ? Color.WHITE : (bl2 ? DG_TEXT : DG_MUTED), "#" + StringsKt.padStart((String)String.valueOf(com.monmmo.baker.k.a.c(n2)), (int)3, (char)'0'), a3.a() + a3.c() / 2.0f, dj.a.a(l2, a4, db2.H()), db2.H());
         }
         if (bl3) {
             Texture texture;
@@ -653,6 +671,9 @@ implements cp {
             } else {
                 l2.a(U, a3.f() - f2 - 3.0f, a3.e() - f2 - 3.0f, f2, f2, f2 * 0.5f);
             }
+        } else if (bl2) {
+            f2 = Math.min(11.0f * dgScale, a3.c() / 4.0f);
+            dgEye(l2, a3.f() - f2 * 0.55f - 3.0f, a3.e() - f2 * 0.55f - 3.0f, f2 * 1.35f, DG_ACCENT_BRIGHT);
         }
     }
 
@@ -661,8 +682,8 @@ implements cp {
         if (list.size() < 2) {
             return;
         }
-        this.a(l2, bh.a.a((com.monmmo.client.z.l.a)list.get(0), 3.0f), "Seen", d2.b(), d2.a(), this.d.i(), db2);
-        this.a(l2, bh.a.a((com.monmmo.client.z.l.a)list.get(1), 3.0f), "Caught", d2.c(), d2.a(), U, db2);
+        this.a(l2, bh.a.a((com.monmmo.client.z.l.a)list.get(0), 3.0f), "Seen:", d2.b(), d2.a(), DG_ACCENT, db2);
+        this.a(l2, bh.a.a((com.monmmo.client.z.l.a)list.get(1), 3.0f), "Caught:", d2.c(), d2.a(), DG_ACCENT_BRIGHT, db2);
     }
 
     private final void a(l l2, com.monmmo.client.z.l.a a2, String string, int n2, int n3, Color color, db db2) {
@@ -672,14 +693,14 @@ implements cp {
         }
         com.monmmo.client.z.l.a a3 = new com.monmmo.client.z.l.a(a2.a(), a2.e() - f2, a2.c(), f2);
         float f3 = dj.a.a(l2, a3, db2.H());
-        l2.a(this.d.h(), string, a3.a(), f3, db2.H());
-        l2.b(this.d.g(), n2 + " / " + n3, a3.f(), f3, db2.H());
-        float f4 = Math.min(4.0f, (a2.d() - f2) * 0.5f);
+        l2.a(DG_MUTED, string, a3.a(), f3, db2.H());
+        l2.b(DG_TEXT, n2 + " / " + n3, a3.f(), f3, db2.H());
+        float f4 = Math.min(5.0f * this.c(db2), (a2.d() - f2) * 0.5f);
         float f5 = a3.b() - f4 - 2.0f;
         if (f4 <= 0.0f || f5 < a2.b()) {
             return;
         }
-        l2.a(this.d.e(), a2.a(), f5, a2.c(), f4, f4 * 0.5f);
+        l2.a(DG_TRACK, a2.a(), f5, a2.c(), f4, f4 * 0.5f);
         float f6 = n3 > 0 ? RangesKt.coerceIn((float)((float)n2 / (float)n3), (float)0.0f, (float)1.0f) : 0.0f;
         l2.a(color, a2.a(), f5, a2.c() * f6, f4, f4 * 0.5f);
     }
@@ -774,7 +795,12 @@ implements cp {
         Pair splitArr = bh.a.d((com.monmmo.client.z.l.a)objectRef.element, Math.min(db2.f(), ((com.monmmo.client.z.l.a)objectRef.element).d() * 0.12f));
         Integer n5 = (Integer)CollectionsKt.getOrNull((List)this.K(), (int)this.B);
         object2 = (com.monmmo.client.z.l.a)bh.a.c((com.monmmo.client.z.l.a)splitArr.getSecond(), db2.e() / 2.0f).getSecond();
-        this.z().a(l2, dt2, this.q, (com.monmmo.client.z.l.a)object2, this.s, this.z().a(this.o(), this.D, this.G), this.d, db2, n5, arg_0 -> com.monmmo.client.z.g.o.g(this, ((Number)arg_0).intValue()));
+        boolean dgMaskedOverview = this.D == com.monmmo.client.z.g.p.a && !this.c().b(this.o());
+        if (dgMaskedOverview) {
+            this.dgOverviewBody(l2, (com.monmmo.client.z.l.a)object2, db2);
+        } else {
+            this.z().a(l2, dt2, this.q, (com.monmmo.client.z.l.a)object2, this.s, this.z().a(this.o(), this.D, this.G), this.d, db2, n5, arg_0 -> com.monmmo.client.z.g.o.g(this, ((Number)arg_0).intValue()));
+        }
         boolean bl6 = cy.a.b();
         String string;
         switch (mapP(this.D)) {
@@ -833,14 +859,18 @@ implements cp {
         Pair pair = bh.a.e(a2, f3);
         com.monmmo.client.z.l.a a3 = (com.monmmo.client.z.l.a)pair.component1();
         com.monmmo.client.z.l.a a4 = (com.monmmo.client.z.l.a)pair.component2();
+        float dgScale = this.c(db2);
+        l2.a(DG_CARD, DG_BORDER, a2.a(), a2.b(), a2.c(), a2.d(), 12.0f * dgScale, 1.05f);
         com.monmmo.client.z.l.a a5 = bh.a.b(a3, 4.0f);
-        l2.a(this.q.a(0.065f, 0.082f, 0.165f, 0.88f), a5.a(), a5.b(), a5.c(), a5.d(), 8.0f);
+        l2.a(new Color(0.070f, 0.095f, 0.185f, 0.95f), a5.a(), a5.b(), a5.c(), a5.d(), 10.0f * dgScale);
         if (!((Collection)list2).isEmpty()) {
             ff ff2 = com.monmmo.client.z.e.e.a.a((String)CollectionsKt.first((List)list2));
-            l2.a(this.q.a(ff2.a(), ff2.b(), ff2.c(), 0.28f), a5.a() + 2.0f, a5.b() + 2.0f, Math.max(a5.c() - 4.0f, 1.0f), a5.d() * 0.42f, 6.0f);
-            l2.a(this.q.a(ff2.a(), ff2.b(), ff2.c(), 0.12f), a5.a() + 2.0f, a5.b() + a5.d() * 0.42f, Math.max(a5.c() - 4.0f, 1.0f), a5.d() * 0.22f, 4.0f);
+            l2.a(new Color(DG_ACCENT.r, DG_ACCENT.g, DG_ACCENT.b, 0.25f), a5.a() + 2.0f, a5.b() + 2.0f, Math.max(a5.c() - 4.0f, 1.0f), a5.d() * 0.42f, 8.0f * dgScale);
+            l2.a(new Color(DG_ACCENT.r, DG_ACCENT.g, DG_ACCENT.b, 0.10f), a5.a() + 2.0f, a5.b() + a5.d() * 0.42f, Math.max(a5.c() - 4.0f, 1.0f), a5.d() * 0.22f, 4.0f * dgScale);
         }
-        this.a(l2, a5, this.q.a(db2, db2.l()), 1.0f);
+        this.a(l2, a5, DG_ACCENT_BRIGHT, 1.35f * dgScale);
+        l2.a(new Color(DG_ACCENT.r, DG_ACCENT.g, DG_ACCENT.b, 0.20f), a3.a() + a3.c() * 0.16f, a3.b() + a3.d() * 0.06f, a3.c() * 0.68f, a3.d() * 0.24f, a3.d() * 0.12f);
+        dgCornerBrackets(l2, a5.a() + 5.0f * dgScale, a5.b() + 5.0f * dgScale, a5.c() - 10.0f * dgScale, a5.d() - 10.0f * dgScale, 16.0f * dgScale, 1.8f * dgScale, DG_ACCENT_BRIGHT);
         boolean bl3 = this.c().b(this.o());
         Texture texture = bl2 ? (Texture)this.f.invoke((Object)this.o(), (Object)(this.E && bl3), (Object)(this.F && bl3)) : null;
         Texture texture2 = bl2 ? com.monmmo.client.z.m.a(this.c, this.o(), false, 2, null) : null;
@@ -885,7 +915,7 @@ implements cp {
             object = null;
         }
         String string2 = object != null ? (String)object : "";
-        String string3 = "#" + StringsKt.padStart((String)String.valueOf(com.monmmo.baker.k.a.c(this.o())), (int)3, (char)'0') + "  National" + string2;
+        String string3 = "#" + StringsKt.padStart((String)String.valueOf(com.monmmo.baker.k.a.c(this.o())), (int)3, (char)'0') + " National" + string2;
         float f7 = Math.min(db2.f(), f2 * 1.45f);
         float f8 = f2 * 1.7f;
         float f9 = db2.G() * (a2.c() >= 480.0f * this.c(db2) ? 1.65f : 1.35f);
@@ -905,7 +935,7 @@ implements cp {
         Pair pair3 = bh.a.c((com.monmmo.client.z.l.a)objectRef.element, l2.a(f9) + db2.e());
         objectRef.element = pair3.getSecond();
         if (((com.monmmo.client.z.l.a)pair3.getFirst()).d() >= l2.a(f9)) {
-            l2.a(this.d.g(), l2.a(bl2 ? this.c.c(this.o()) : "Unknown Pokemon", ((com.monmmo.client.z.l.a)pair3.getFirst()).c(), f9), ((com.monmmo.client.z.l.a)pair3.getFirst()).a(), dj.a.a(l2, (com.monmmo.client.z.l.a)pair3.getFirst(), f9), f9);
+            l2.a(DG_TEXT, l2.a(bl2 ? this.c.c(this.o()) : "Unknown Pok\u00e9mon", ((com.monmmo.client.z.l.a)pair3.getFirst()).c(), f9), ((com.monmmo.client.z.l.a)pair3.getFirst()).a(), dj.a.a(l2, (com.monmmo.client.z.l.a)pair3.getFirst(), f9), f9);
         }
         if (n2 == 0) {
             Pair pair4 = bh.a.c((com.monmmo.client.z.l.a)objectRef.element, f8);
@@ -924,56 +954,25 @@ implements cp {
         if (a2.d() < l2.a(f2) || a2.c() < db2.e() * 4.0f) {
             return;
         }
-        float f3 = RangesKt.coerceAtLeast((float)(a2.d() - 4.0f), (float)0.0f);
-        float f4 = dj.a.a(l2, new com.monmmo.client.z.l.a(a2.a(), a2.b() + 2.0f, a2.c(), f3), f2);
-        Ref.FloatRef floatRef = new Ref.FloatRef();
-        floatRef.element = a2.a();
-        boolean bl3 = this.b.c(this.o());
-        String string = bl3 ? "Caught" : (bl2 ? "Seen" : "Unknown");
-        float f5 = Math.min(l2.a(string, f2) + db2.e() * 1.5f, com.monmmo.client.z.g.o.a(a2, floatRef));
-        l2.a(bl3 ? V : this.q.a(0.10f, 0.125f, 0.24f, 0.82f), bl3 ? U : this.d.b(), floatRef.element, a2.b() + 2.0f, f5, f3, f3 * 0.48f, 1.0f);
-        String string2 = l2.a(string, f5, f2);
-        l2.c(bl3 ? this.d.g() : this.d.h(), string2, floatRef.element + f5 / 2.0f, f4, f2);
-        floatRef.element += f5 + db2.e() / 2.0f;
+        boolean caught = this.b.c(this.o());
+        String string = caught ? "CAUGHT" : (bl2 ? "SEEN" : "UNKNOWN");
+        float s = this.c(db2);
+        float padX = 8.0f * s;
+        float eyeSize = l2.a(f2) * 0.92f;
+        boolean withEye = !caught && bl2;
+        float f5 = Math.min(l2.a(string, f2) + padX * 2.0f + (withEye ? eyeSize + 5.0f * s : 0.0f), a2.c());
+        float h = Math.min(a2.d() - 4.0f, l2.a(f2) + db2.e() * 0.55f);
+        float y = a2.e() - 2.0f - h;
+        l2.a(caught ? DG_ACCENT_FILL : DG_ACCENT_SOFT, DG_ACCENT_BRIGHT, a2.a(), y, f5, h, h * 0.34f, 1.1f * s);
+        float tx = a2.a() + padX;
+        float baseline = dj.a.a(l2, new com.monmmo.client.z.l.a(a2.a(), y, f5, h), f2);
+        if (withEye) {
+            dgEye(l2, tx + eyeSize * 0.5f, y + h * 0.5f, eyeSize, DG_ACCENT_BRIGHT);
+            tx += eyeSize + 5.0f * s;
+        }
+        l2.a(caught ? Color.WHITE : DG_ACCENT_BRIGHT, string, tx, baseline, f2);
         this.O = 1;
-        ArrayList arrayList = new ArrayList();
-        if (Intrinsics.areEqual((Object)string2, (Object)string)) {
-            ((Collection)arrayList).add(string);
-        }
-        for (Object objStr : list) {
-            String string3 = (String)objStr;
-            String string4;
-            Object object;
-            if (com.monmmo.client.z.g.o.a(a2, floatRef) < f3) break;
-            int n2 = this.O;
-            this.O = n2 + 1;
-            String string5 = string3;
-            if (((CharSequence)string5).length() > 0) {
-                char c2 = string5.charAt(0);
-                boolean bl4 = false;
-                c2 = Character.toUpperCase(c2);
-                object = string5;
-                int n3 = 1;
-                String string6 = ((String)object).substring(n3);
-                Intrinsics.checkNotNullExpressionValue((Object)string6, (String)"");
-                object = string6;
-                string4 = c2 + (String)object;
-            } else {
-                string4 = string5;
-            }
-            String string7 = string4;
-            float f6 = Math.min(l2.a(string7, f2) + db2.e() * 1.5f, com.monmmo.client.z.g.o.a(a2, floatRef));
-            ff ff2 = com.monmmo.client.z.e.e.a.a(string3);
-            object = com.monmmo.client.z.e.e.a.b(string3);
-            l2.a(this.q.a(ff2.a(), ff2.b(), ff2.c(), 0.88f), floatRef.element, a2.b() + 2.0f, f6, f3, f3 * 0.48f);
-            String string8 = l2.a(string7, f6, f2);
-            l2.c(this.q.a(((ff)object).a(), ((ff)object).b(), ((ff)object).c(), 1.0f), string8, floatRef.element + f6 / 2.0f, f4, f2);
-            if (Intrinsics.areEqual((Object)string8, (Object)string7)) {
-                ((Collection)arrayList).add(string7);
-            }
-            floatRef.element += f6 + db2.e() / 2.0f;
-        }
-        this.P = arrayList;
+        this.P = CollectionsKt.listOf((Object)string);
     }
 
     private final void a(l l2, com.monmmo.client.z.l.a a2, db db2, int n2) {
@@ -988,16 +987,17 @@ implements cp {
                 com.monmmo.client.z.l.a a4 = (com.monmmo.client.z.l.a)iterator.next();
                 p p2 = (p)((Object)list.get(n5));
                 if (a4.d() < l2.a(db2.H())) continue;
-                dr.a.a(l2, this.q, a4, db2, p2 == this.D);
-                this.a(l2, a4, p2.a(), db2, true, p2 == this.D);
-                if (p2 == this.D) {
-                    float barH = Math.min(2.0f, a4.d());
-                    l2.a(this.d.i(), a4.a() + 4.0f, a4.b(), Math.max(a4.c() - 8.0f, 1.0f), barH, barH * 0.5f);
+                boolean selected = p2 == this.D;
+                float tabFont = db2.H() * 1.15f;
+                l2.c(selected ? DG_ACCENT_BRIGHT : DG_MUTED, p2.a(), a4.a() + a4.c() * 0.5f, dj.a.a(l2, a4, tabFont), tabFont);
+                if (selected) {
+                    float barH = Math.min(3.0f * this.c(db2), Math.max(1.0f, a4.d() * 0.18f));
+                    l2.a(DG_ACCENT_BRIGHT, a4.a() + a4.c() * 0.10f, a4.b() + 0.5f, Math.max(a4.c() * 0.80f, 1.0f), barH, barH * 0.5f);
                 }
                 this.q.a(a4, (arg_0, arg_1) -> com.monmmo.client.z.g.o.a(this, p2, ((Number)arg_0).floatValue(), ((Number)arg_1).floatValue()));
             }
         }
-        l2.a(this.q.a(0.475f, 0.498f, 0.627f, 0.35f), a2.a() + 6.0f, a2.b(), Math.max(a2.c() - 12.0f, 1.0f), 1.0f, 0.5f);
+        l2.a(DG_BORDER, a2.a() + 6.0f, a2.b(), Math.max(a2.c() - 12.0f, 1.0f), 1.0f, 0.5f);
     }
 
     private final void a(c_ c2, com.monmmo.client.z.l.a a2) {
@@ -1234,11 +1234,43 @@ implements cp {
             int n4 = n3++;
             com.monmmo.client.z.l.a a3 = (com.monmmo.client.z.l.a)iterator.next();
             com.monmmo.client.z.l.a a4 = bh.a.a(a3, Math.min(2.0f, a3.c() / 8.0f));
-            dr.a.a(l2, this.q, a4, db2);
-            if (n4 == n2) {
-                dr.a.a(l2, this.q, a4, db2, true);
+            String dgLabel = (String)list.get(n4);
+            boolean dgSelected = n4 == n2;
+            float dgScale = this.c(db2);
+            float dgFont = db2.H() * 1.08f;
+            if (dgSelected) {
+                l2.a(DG_ACCENT_FILL, DG_ACCENT_BRIGHT, a4.a(), a4.b(), a4.c(), a4.d(), 7.0f * dgScale, 1.15f * dgScale);
+            } else {
+                l2.a(DG_CARD, DG_BORDER, a4.a(), a4.b(), a4.c(), a4.d(), 7.0f * dgScale, 0.9f * dgScale);
             }
-            this.a(l2, a4, (String)list.get(n4), db2, true, n4 == n2);
+            float dgIcon = Math.min(a4.d() * 0.52f, 15.0f * dgScale);
+            boolean hasIcon = dgLabel.equals("All") || dgLabel.equals("Seen") || dgLabel.equals("Caught") || dgLabel.equals("Missing");
+            float dgTextW = l2.a(dgLabel, dgFont);
+            float dgGroupW = dgTextW + (hasIcon ? dgIcon + 5.0f * dgScale : 0.0f);
+            float dgGx = a4.a() + Math.max(2.0f, (a4.c() - dgGroupW) * 0.5f);
+            float dgCy = a4.b() + a4.d() * 0.5f;
+            if (hasIcon) {
+                Color dgIconColor = dgSelected ? DG_ACCENT_BRIGHT : DG_MUTED;
+                if (dgLabel.equals("Seen")) {
+                    dgEye(l2, dgGx + dgIcon * 0.5f, dgCy, dgIcon, dgIconColor);
+                } else if (dgLabel.equals("Caught")) {
+                    this.dgPokeball(l2, dgGx + dgIcon * 0.5f, dgCy, dgIcon, dgIconColor);
+                } else if (dgLabel.equals("Missing")) {
+                    dgWarning(l2, dgGx + dgIcon * 0.5f, dgCy, dgIcon, dgIconColor);
+                } else {
+                    float dgDot = dgIcon * 0.28f;
+                    float dgGap = dgIcon * 0.16f;
+                    float dgLeft = dgGx + dgIcon * 0.5f - dgDot - dgGap * 0.5f;
+                    float dgTop = dgCy + dgGap * 0.5f;
+                    for (int dgIy = 0; dgIy < 2; dgIy++) {
+                        for (int dgIx = 0; dgIx < 2; dgIx++) {
+                            l2.a(dgIconColor, dgLeft + dgIx * (dgDot + dgGap), dgTop - (dgIy + 1) * dgDot - dgIy * dgGap, dgDot, dgDot, dgDot * 0.28f);
+                        }
+                    }
+                }
+                dgGx += dgIcon + 5.0f * dgScale;
+            }
+            l2.a(dgSelected ? Color.WHITE : (hasIcon ? DG_TEXT : DG_MUTED), dgLabel, dgGx, dj.a.a(l2, a4, dgFont), dgFont);
             this.q.a(a4, (arg_0, arg_1) -> com.monmmo.client.z.g.o.a(this, function1, n4, ((Number)arg_0).floatValue(), ((Number)arg_1).floatValue()));
         }
     }
@@ -1288,7 +1320,7 @@ implements cp {
     }
 
     private final float b(l l2, db db2) {
-        return Math.min(db2.f(), l2.a(db2.H()) + 12.0f * this.c(db2));
+        return Math.min(db2.f(), l2.a(db2.H()) + 16.0f * this.c(db2));
     }
 
     private final void G() {
@@ -1855,6 +1887,176 @@ implements cp {
         return 0;
     }
 
+    private final void dgPokeball(l l2, float cx, float cy, float d, Color accent) {
+        float r = d * 0.5f;
+        l2.a(accent, cx - r, cy - r, d, d, r);
+        float inner = d * 0.76f;
+        l2.a(DG_PANEL, cx - inner * 0.5f, cy - inner * 0.5f, inner, inner, inner * 0.5f);
+        float bandH = Math.max(1.0f, d * 0.085f);
+        l2.a(accent, cx - inner * 0.5f, cy - bandH * 0.5f, inner, bandH);
+        float dot = d * 0.29f;
+        l2.a(accent, cx - dot * 0.5f, cy - dot * 0.5f, dot, dot, dot * 0.5f);
+        l2.a(DG_PANEL, cx - dot * 0.17f, cy - dot * 0.17f, dot * 0.34f, dot * 0.34f, dot * 0.17f);
+    }
+
+    private static void dgCornerBrackets(l l2, float x, float y, float w, float h, float len, float thick, Color color) {
+        float top = y + h;
+        float right = x + w;
+        l2.a(color, x, top - thick, len, thick);
+        l2.a(color, x, top - len, thick, len);
+        l2.a(color, right - len, top - thick, len, thick);
+        l2.a(color, right - thick, top - len, thick, len);
+        l2.a(color, x, y, len, thick);
+        l2.a(color, x, y, thick, len);
+        l2.a(color, right - len, y, len, thick);
+        l2.a(color, right - thick, y, thick, len);
+    }
+
+    private static void dgEye(l l2, float cx, float cy, float size, Color color) {
+        float w = size;
+        float h = size * 0.58f;
+        l2.a(color, cx - w * 0.5f, cy - h * 0.5f, w, h, h * 0.5f);
+        l2.a(DG_PANEL, cx - w * 0.31f, cy - h * 0.27f, w * 0.62f, h * 0.54f, h * 0.27f);
+        float dot = w * 0.25f;
+        l2.a(color, cx - dot * 0.5f, cy - dot * 0.5f, dot, dot, dot * 0.5f);
+    }
+
+    private static void dgWarning(l l2, float cx, float cy, float size, Color color) {
+        l2.a(DG_ACCENT_DIM, cx - size * 0.5f, cy - size * 0.45f, size, size * 0.9f, size * 0.22f);
+        float markW = Math.max(1.5f, size * 0.16f);
+        l2.a(color, cx - markW * 0.5f, cy - size * 0.10f, markW, size * 0.42f, markW * 0.5f);
+        float dot = Math.max(1.5f, size * 0.18f);
+        l2.a(color, cx - dot * 0.5f, cy - size * 0.34f, dot, dot, dot * 0.5f);
+    }
+
+    private static void dgLock(l l2, float cx, float cy, float size, Color color) {
+        float w = size;
+        float bodyH = w * 0.68f;
+        float bodyY = cy - bodyH * 0.58f;
+        l2.a(color, cx - w * 0.5f, bodyY, w, bodyH, bodyH * 0.22f);
+        float hole = w * 0.20f;
+        l2.a(DG_CARD_DEEP, cx - hole * 0.5f, bodyY + bodyH * 0.34f, hole, hole, hole * 0.5f);
+        l2.a(DG_CARD_DEEP, cx - hole * 0.22f, bodyY + bodyH * 0.10f, hole * 0.44f, bodyH * 0.30f, hole * 0.18f);
+        float sw = w * 0.64f;
+        float sh = w * 0.46f;
+        float topY = bodyY + bodyH - w * 0.05f;
+        float bar = Math.max(1.4f, w * 0.13f);
+        l2.a(color, cx - sw * 0.5f, topY - sh * 0.22f, bar, sh * 0.55f, bar * 0.5f);
+        l2.a(color, cx + sw * 0.5f - bar, topY - sh * 0.22f, bar, sh * 0.55f, bar * 0.5f);
+        l2.a(color, cx - sw * 0.5f, topY + sh * 0.30f, sw, bar, bar * 0.5f);
+    }
+
+    private static void dgRowIcon(l l2, int kind, float cx, float cy, float size, Color color) {
+        if (kind == 0) {
+            float r = size * 0.46f;
+            l2.a(color, cx - r, cy - r, r * 2.0f, r * 2.0f, r);
+            l2.a(DG_CARD_DEEP, cx - r * 0.62f, cy - r * 0.62f, r * 1.24f, r * 1.24f, r * 0.62f);
+            l2.a(color, cx - r * 0.26f, cy - r * 0.26f, r * 0.52f, r * 0.52f, r * 0.26f);
+        } else if (kind == 1) {
+            float h = size * 0.82f;
+            l2.a(color, cx - size * 0.10f, cy - h * 0.5f, size * 0.20f, h, size * 0.08f);
+            for (int i = 0; i < 4; i++) {
+                float yy = cy - h * 0.5f + h * (float)i / 3.0f;
+                l2.a(color, cx, yy - size * 0.05f, size * (i % 2 == 0 ? 0.42f : 0.26f), size * 0.10f, size * 0.04f);
+            }
+        } else {
+            float w = size * 0.76f;
+            float h = size * 0.60f;
+            l2.a(color, cx - w * 0.5f, cy - h * 0.58f, w, h, h * 0.25f);
+            l2.a(color, cx - w * 0.20f, cy + h * 0.13f, w * 0.40f, h * 0.42f, w * 0.18f);
+            l2.a(DG_CARD_DEEP, cx - w * 0.34f, cy - h * 0.40f, w * 0.68f, h * 0.22f, h * 0.10f);
+        }
+    }
+
+    private final void dgOverviewBody(l l2, com.monmmo.client.z.l.a area, db db2) {
+        if (area.d() < db2.H() * 4.0f) {
+            return;
+        }
+        float s = this.c(db2);
+        float font = db2.H();
+        float pad = 14.0f * s;
+        l2.a(DG_CARD, DG_BORDER, area.a(), area.b(), area.c(), area.d(), 12.0f, 1.0f);
+        float x = area.a() + pad;
+        float w = Math.max(1.0f, area.c() - pad * 2.0f);
+        float top = area.e() - pad;
+        float bottom = area.b() + pad;
+        boolean caught = this.c().b(this.o());
+        boolean seen = this.b.b(this.o()) || caught;
+        float titleFont = font * 1.92f;
+        float titleH = l2.a(titleFont);
+        float lockSize = Math.min(titleH * 0.92f, w * 0.055f);
+        this.dgLock(l2, x + lockSize * 0.5f, top - titleH * 0.5f, lockSize, DG_ACCENT_BRIGHT);
+        l2.a(DG_TEXT, "???? ????", x + lockSize + 8.0f * s, dj.a.a(l2, new com.monmmo.client.z.l.a(x, top - titleH, w, titleH), titleFont), titleFont);
+        top -= titleH + 3.0f * s;
+        String desc = seen ? "Catch this Pok\u00e9mon to complete its entry." : "Encounter this Pok\u00e9mon to reveal its entry.";
+        float descFont = font * 1.16f;
+        float descH = l2.a(descFont);
+        l2.a(DG_MUTED, desc, x, dj.a.a(l2, new com.monmmo.client.z.l.a(x, top - descH, w, descH), descFont), descFont);
+        top -= descH + 9.0f * s;
+        l2.a(DG_BORDER, x, top, w, Math.max(1.0f, 1.0f * s), 0.5f);
+        top -= 9.0f * s;
+        float bodyH = top - bottom;
+        if (bodyH < 36.0f * s) {
+            return;
+        }
+        float gap = 12.0f * s;
+        float statsW = w * 0.49f;
+        float rowGap = 7.0f * s;
+        float rowFont = font * 1.14f;
+        float rowH = Math.min(36.0f * s, (bodyH - rowGap * 2.0f) / 3.0f);
+        rowH = Math.max(rowH, l2.a(rowFont) + 4.0f * s);
+        String[] labels = {"Type:", "Height:", "Weight:"};
+        String[] values = {"??? / ???", "???", "???"};
+        for (int i = 0; i < 3; i++) {
+            float ry = top - (float)(i + 1) * rowH - (float)i * rowGap;
+            com.monmmo.client.z.l.a rr = new com.monmmo.client.z.l.a(x, ry, statsW, rowH);
+            l2.a(DG_CARD_DEEP, DG_BORDER, rr.a(), rr.b(), rr.c(), rr.d(), 7.0f * s, 0.9f);
+            float iconS = Math.min(rowH * 0.46f, 17.0f * s);
+            dgRowIcon(l2, i, x + 12.0f * s + iconS * 0.5f, ry + rowH * 0.5f, iconS, DG_ACCENT_BRIGHT);
+            float tx = x + 12.0f * s + iconS + 9.0f * s;
+            float baseline = dj.a.a(l2, rr, rowFont);
+            l2.a(DG_MUTED, labels[i], tx, baseline, rowFont);
+            l2.b(DG_TEXT, values[i], rr.f() - 12.0f * s, baseline, rowFont);
+        }
+        float lx = x + statsW + gap;
+        float lw = w - statsW - gap;
+        if (lw <= 32.0f * s) {
+            return;
+        }
+        com.monmmo.client.z.l.a lr = new com.monmmo.client.z.l.a(lx, bottom, lw, bodyH);
+        l2.a(DG_CARD_DEEP, DG_BORDER, lr.a(), lr.b(), lr.c(), lr.d(), 10.0f * s, 1.0f);
+        Color grid = new Color(0.35f, 0.43f, 0.65f, 0.14f);
+        for (int i = 1; i < 6; i++) {
+            l2.a(grid, lr.a() + lr.c() * (float)i / 6.0f, lr.b() + 6.0f * s, 1.0f, lr.d() - 12.0f * s);
+        }
+        for (int i = 1; i < 5; i++) {
+            l2.a(grid, lr.a() + 6.0f * s, lr.b() + lr.d() * (float)i / 5.0f, lr.c() - 12.0f * s, 1.0f);
+        }
+        dgCornerBrackets(l2, lr.a() + 8.0f * s, lr.b() + 8.0f * s, lr.c() - 16.0f * s, lr.d() - 16.0f * s, 16.0f * s, 1.6f * s, DG_ACCENT_BRIGHT);
+        float centerX = lr.a() + lr.c() * 0.5f;
+        float centerY = lr.b() + lr.d() * 0.56f;
+        if (seen) {
+            try {
+                Texture silhouette = com.monmmo.client.z.m.a(this.c, this.o(), false, 2, null);
+                if (silhouette != null) {
+                    float maxW = lr.c() * 1.00f;
+                    float maxH = lr.d() * 0.86f;
+                    float fit = Math.min(maxW / (float)silhouette.getWidth(), maxH / (float)silhouette.getHeight());
+                    float tw = (float)silhouette.getWidth() * fit;
+                    float th = (float)silhouette.getHeight() * fit;
+                    l2.a(new com.badlogic.gdx.graphics.g2d.TextureRegion(silhouette), centerX - tw * 0.5f, centerY - th * 0.5f + 2.0f * s, tw, th, new Color(0.52f, 0.47f, 0.84f, 0.56f));
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        float overlay = Math.min(lr.c(), lr.d()) * 0.54f;
+        l2.a(new Color(0.045f, 0.065f, 0.125f, 0.16f), DG_ACCENT_BRIGHT, centerX - overlay * 0.5f, centerY - overlay * 0.5f, overlay, overlay, overlay * 0.5f, 1.7f * s);
+        float bodyLock = Math.min(24.0f * s, lr.d() * 0.17f);
+        this.dgLock(l2, centerX, centerY, bodyLock, DG_ACCENT_BRIGHT);
+        float dataFont = font * 0.90f;
+        l2.c(DG_ACCENT_BRIGHT, "DATA LOCKED", centerX, centerY - bodyLock * 1.25f - l2.a(dataFont) * 0.45f, dataFont);
+    }
+
     public static final class a {
         private a() {
         }
@@ -2079,4 +2281,3 @@ implements cp {
         }
     }
 }
-

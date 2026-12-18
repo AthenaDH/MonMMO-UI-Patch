@@ -98,7 +98,7 @@ public final class da {
         {"Zephyr", "Hive", "Plain", "Fog", "Storm", "Mineral", "Glacier", "Rising"}
     };
     private static volatile com.monmmo.client.z.l.a profileBarBounds;
-    private static final com.monmmo.client.z.l.a[] badgeSlotBounds = new com.monmmo.client.z.l.a[8];
+    private static final com.monmmo.client.z.l.a[] badgeSlotBounds = new com.monmmo.client.z.l.a[16];
     private static volatile float lastHudVpW = 1280.0f;
     private static volatile float lastHudVpH = 720.0f;
     private static volatile float lastPointerX = -1.0f;
@@ -361,12 +361,18 @@ public final class da {
             ? (4.0f + (float)joined.size() * 28.0f + (float)Math.max(0, joined.size() - 1) * 3.0f + 5.0f) * tScale
             : 0.0f;
         float profileH = headerH + partyExtH;
-        float badgeSize = RangesKt.coerceIn((float)(headerH - 22.0f * tScale), (float)(16.0f * tScale), (float)(20.0f * tScale));
-        float badgesW = 8.0f * badgeSize + 7.0f * (3.0f * tScale);
+        float badgeSize = RangesKt.coerceIn((float)(headerH - 22.0f * tScale), (float)(16.0f * tScale), (float)(24.0f * tScale));
+        int badgeCount = 8;
+        an widthTrainer = resolveHudTrainer();
+        if (widthTrainer != null) {
+            List widthFlags = widthTrainer.h(widthTrainer.c() >= 0 ? widthTrainer.c() : 0);
+            if (widthFlags != null && !widthFlags.isEmpty()) badgeCount = widthFlags.size();
+        }
+        float badgesW = (float)badgeCount * badgeSize + (float)Math.max(0, badgeCount - 1) * (3.0f * tScale);
         float avatarSize = headerH - 12.0f * tScale;
         float contentW = (8.0f + 9.0f + 12.0f + 12.0f) * tScale + avatarSize + Math.max(this.l * tScale, 52.0f * tScale) + selfStarReserve + badgesW + (this.m > 0.0f ? 14.0f * tScale + this.m * tScale : 0.0f) + cogReserve;
         if (inParty) {
-            float minPartyW = (10.0f + 20.0f + 8.0f + 92.0f + 8.0f + 126.0f + 10.0f) * tScale;
+            float minPartyW = (10.0f + 20.0f + 8.0f + 44.0f + 6.0f + 222.0f + 8.0f + 126.0f + 10.0f) * tScale;
             contentW = Math.max(contentW, minPartyW);
         }
         float maxBarW = Math.max(300.0f, a2.c() * 0.72f);
@@ -490,10 +496,14 @@ public final class da {
                 l2.c(this.h().g(), initial, avatarRect.a() + avatarRect.c() / 2.0f, dj.a.a(l2, avatarRect, nameScale), nameScale);
             }
 
-            // Compute fixed slots from left to right: Avatar | Name (+ Leader Star) | 8 Badges | Money | (Cog when in party)
-            float badgeSize = RangesKt.coerceIn((float)(row0Rect.d() - 22.0f * tScale), (float)(16.0f * tScale), (float)(20.0f * tScale));
+            // Compute fixed slots from left to right: Avatar | Name (+ Leader Star) | Badges | Money | (Cog when in party)
+            float badgeSize = RangesKt.coerceIn((float)(row0Rect.d() - 22.0f * tScale), (float)(16.0f * tScale), (float)(24.0f * tScale));
             float badgeGap = 3.0f * tScale;
-            float badgesW = 8.0f * badgeSize + 7.0f * badgeGap;
+            an trainer = resolveHudTrainer();
+            int badgeRegion = trainer != null && trainer.c() >= 0 ? trainer.c() : 0;
+            List kantoEarned = trainer != null ? trainer.h(badgeRegion) : null;
+            int badgeSlotCount = kantoEarned != null && !kantoEarned.isEmpty() ? kantoEarned.size() : 8;
+            float badgesW = (float)badgeSlotCount * badgeSize + (float)Math.max(0, badgeSlotCount - 1) * badgeGap;
             float cogReserve = inParty ? 22.0f * tScale : 0.0f;
             boolean selfLeader = inParty && partyHost.isSelfLeader();
             float selfStarReserve = selfLeader ? 14.0f * tScale : 0.0f;
@@ -522,10 +532,8 @@ public final class da {
                 badgesStartX = Math.max(afterNameX + 6.0f * tScale, badgesRightLimit - badgesW);
             }
             float badgeY = row0Rect.b() + (row0Rect.d() - badgeSize) * 0.5f;
+            float dgPulse = 0.5f + 0.5f * (float)Math.sin((double)(System.currentTimeMillis() % 2400L) * 2.0 * Math.PI / 2400.0);
 
-            an trainer = resolveHudTrainer();
-            int badgeRegion = trainer != null && trainer.c() >= 0 ? trainer.c() : 0;
-            List kantoEarned = trainer != null ? trainer.h(badgeRegion) : null;
             m tables = resolveHudTables();
             Color silhouetteTint = new Color(0.03f, 0.04f, 0.09f, 0.52f);
             Color slotFill = new Color(0.055f, 0.068f, 0.135f, 0.58f);
@@ -534,7 +542,7 @@ public final class da {
             Color hoverBorder = new Color(0.741f, 0.604f, 1.000f, 0.92f);
 
             int newHoveredIdx = -1;
-            for (int i = 0; i < 8; i++) {
+            for (int i = 0; i < badgeSlotCount; i++) {
                 float bx = badgesStartX + (float)i * (badgeSize + badgeGap);
                 com.monmmo.client.z.l.a hitRect = new com.monmmo.client.z.l.a(bx - 1.5f, badgeY - 1.5f, badgeSize + 3.0f, badgeSize + 3.0f);
                 badgeSlotBounds[i] = hitRect;
@@ -551,7 +559,12 @@ public final class da {
                 Texture bTex = tables != null ? tables.b(badgeRegion, i) : null;
                 if (bTex != null) {
                     if (earned) {
-                        l2.b(bTex, bx, badgeY, badgeSize, badgeSize);
+                        float bcx = bx + badgeSize * 0.5f;
+                        float bcy = badgeY + badgeSize * 0.5f;
+                        float glow = badgeSize + (4.5f + 2.5f * dgPulse) * tScale;
+                        l2.a(new Color(0.58f, 0.47f, 1.0f, 0.10f + 0.17f * dgPulse), bcx - glow * 0.5f, bcy - glow * 0.5f, glow, glow, glow * 0.5f);
+                        float pulseSize = badgeSize * (1.0f + 0.045f * dgPulse);
+                        l2.b(bTex, bcx - pulseSize * 0.5f, bcy - pulseSize * 0.5f, pulseSize, pulseSize);
                     } else {
                         l2.a(new TextureRegion(bTex), bx, badgeY, badgeSize, badgeSize, silhouetteTint);
                     }
@@ -602,6 +615,9 @@ public final class da {
                 float slotW = 20.5f * tScale;
                 float spriteS = 19.0f * tScale;
                 float teamAreaW = 6.0f * slotW;
+                float mBadgeSize = Math.max(8.0f, 12.0f * tScale);
+                float mBadgeGap = Math.max(1.0f, 2.0f * tScale);
+                float mBadgesW = 8.0f * mBadgeSize + 7.0f * mBadgeGap;
                 float mTextScale = RangesKt.coerceIn((float)(this.i().H() * 0.94f * tScale), (float)0.62f, (float)1.35f);
                 Color mAvatarFill = new Color(0.145f, 0.165f, 0.285f, 0.92f);
                 Color mAvatarBorder = new Color(0.475f, 0.498f, 0.627f, 0.72f);
@@ -644,18 +660,34 @@ public final class da {
 
                     float teamStartX = profileRect.f() - 10.0f * tScale - teamAreaW;
                     float mNameX = mAvRect.f() + 8.0f * tScale;
+                    int mRegion = partyHost.getMemberRegion(mRow.a());
+                    int mBadgeCount = mRegion == 4 ? 16 : 8;
+                    mBadgesW = (float)mBadgeCount * mBadgeSize + (float)Math.max(0, mBadgeCount - 1) * mBadgeGap;
                     float mStarReserve = mRow.c() ? 13.0f * tScale : 0.0f;
-                    float mMaxNameW = RangesKt.coerceAtLeast((float)(teamStartX - 8.0f * tScale - mStarReserve - mNameX), (float)32.0f);
+                    float mMaxNameW = RangesKt.coerceAtLeast((float)(teamStartX - 8.0f * tScale - mStarReserve - mBadgesW - 5.0f * tScale - mNameX), (float)32.0f);
                     String mClipped = l2.a(mName, mMaxNameW, mTextScale);
                     float mTextY = dj.a.a(l2, mRect, mTextScale);
                     l2.a(online ? nameColor : offlineCol, mClipped, mNameX, mTextY, mTextScale);
 
+                    float mDrawnNameW = Math.min(mMaxNameW, l2.a(mClipped, mTextScale));
                     if (mRow.c()) {
-                        float mDrawnW = Math.min(mMaxNameW, l2.a(mClipped, mTextScale));
                         float sSize = 11.0f * tScale;
-                        drawLeaderStar(l2, mNameX + mDrawnW + 4.0f * tScale, my + (memberRowH - sSize) * 0.5f, sSize, moneyColor, mTextScale);
+                        drawLeaderStar(l2, mNameX + mDrawnNameW + 4.0f * tScale, my + (memberRowH - sSize) * 0.5f, sSize, moneyColor, mTextScale);
                     }
 
+                    if (tables != null && mRegion >= 0 && mRegion < 5) {
+                        float mBadgeX = mNameX + mDrawnNameW + (mRow.c() ? 19.0f * tScale : 5.0f * tScale);
+                        float mBadgeY = my + (memberRowH - mBadgeSize) * 0.5f;
+                        for (int bi2 = 0; bi2 < mBadgeCount; bi2++) {
+                            Texture mb = tables.b(mRegion, bi2);
+                            if (mb == null) continue;
+                            float mx = mBadgeX + (float)bi2 * (mBadgeSize + mBadgeGap);
+                            if (mx + mBadgeSize > teamStartX - 2.0f * tScale) break;
+                            float glow = mBadgeSize + (2.5f + 1.8f * dgPulse) * tScale;
+                            l2.a(new Color(0.58f, 0.47f, 1.0f, 0.11f + 0.17f * dgPulse), mx + mBadgeSize * 0.5f - glow * 0.5f, mBadgeY + mBadgeSize * 0.5f - glow * 0.5f, glow, glow, glow * 0.5f);
+                            l2.a(new TextureRegion(mb), mx, mBadgeY, mBadgeSize, mBadgeSize, online ? Color.WHITE : new Color(1.0f, 1.0f, 1.0f, 0.50f));
+                        }
+                    }
                     if (!online) {
                         l2.b(offlineCol, "offline", profileRect.f() - 12.0f * tScale, mTextY, mTextScale * 0.92f);
                     } else {
@@ -696,12 +728,13 @@ public final class da {
             HudLayout.drawControls(l2, "trainer");
 
             // Badge name tooltip on hover
-            if (newHoveredIdx >= 0 && newHoveredIdx < 8) {
+            if (newHoveredIdx >= 0 && newHoveredIdx < badgeSlotCount) {
                 com.monmmo.client.z.l.a slot = badgeSlotBounds[newHoveredIdx];
                 boolean earned = kantoEarned != null && newHoveredIdx < kantoEarned.size() && Boolean.TRUE.equals(kantoEarned.get(newHoveredIdx));
-                String tipText = badgeRegion < TRAINER_BADGE_NAMES.length
-                    ? TRAINER_BADGE_NAMES[badgeRegion][newHoveredIdx] + " Badge"
-                    : "Badge " + (newHoveredIdx + 1);
+                String tipText;
+                if (badgeRegion == 4 && newHoveredIdx >= 8 && newHoveredIdx - 8 < TRAINER_BADGE_NAMES[0].length) tipText = TRAINER_BADGE_NAMES[0][newHoveredIdx - 8] + " Badge";
+                else if (badgeRegion >= 0 && badgeRegion < TRAINER_BADGE_NAMES.length && newHoveredIdx < TRAINER_BADGE_NAMES[badgeRegion].length) tipText = TRAINER_BADGE_NAMES[badgeRegion][newHoveredIdx] + " Badge";
+                else tipText = "Badge " + (newHoveredIdx + 1);
                 float tipScale = RangesKt.coerceIn((float)(this.i().H() * 0.90f), (float)0.68f, (float)0.86f);
                 float tipW = l2.a(tipText, tipScale) + 14.0f;
                 float tipH = l2.a(tipScale) + 8.0f;
@@ -921,10 +954,25 @@ public final class da {
             if (sprite == null) {
                 return null;
             }
-            return com.monmmo.client.ab.bl.a(sprite, com.monmmo.client.ab.dn.a, 0.0f, false, 0, 0, 24, null);
+            return this.dgSpriteRegion(sprite);
         } catch (Throwable ignored) {
             return null;
         }
+    }
+
+    private TextureRegion dgSpriteRegion(com.monmmo.client.ab.bl sprite) {
+        for (java.lang.reflect.Method method : sprite.getClass().getMethods()) {
+            if (!method.getName().equals("a") || method.getReturnType() != TextureRegion.class) continue;
+            Class<?>[] params = method.getParameterTypes();
+            try {
+                if (params.length == 7 && params[0].isInstance(com.monmmo.client.ab.dn.a))
+                    return (TextureRegion)method.invoke(sprite, com.monmmo.client.ab.dn.a, 0.0f, false, 0, 0, null, 0.0d);
+                if (params.length == 5 && params[0].isInstance(com.monmmo.client.ab.dn.a))
+                    return (TextureRegion)method.invoke(sprite, com.monmmo.client.ab.dn.a, 0.0f, false, 0, 0);
+            } catch (ReflectiveOperationException ignored) {
+            }
+        }
+        return null;
     }
 
     private final void a(l l2, String string, float f2, float f3, float f4) {

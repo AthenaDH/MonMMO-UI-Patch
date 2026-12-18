@@ -28,12 +28,15 @@ HI_JARS = [
 
 MODIFIED_REL = [
     "com/monmmo/client/z/bs.java",
+    "com/monmmo/client/z/g/n.java",
+    "com/monmmo/client/z/bx.java",
     "com/monmmo/client/z/g/dx.java",
     "com/monmmo/client/z/g/db.java",
     "com/monmmo/client/z/l.java",
     "com/monmmo/client/z/g/da.java",
     "com/monmmo/client/z/g/MinimapWidget.java",
     "com/monmmo/client/z/g/HudLayout.java",
+    "com/monmmo/client/z/g/WindowOcclusion.java",
     "com/monmmo/client/z/g/bz.java",
     "com/monmmo/client/z/bl.java",
     "com/monmmo/client/z/bm.java",

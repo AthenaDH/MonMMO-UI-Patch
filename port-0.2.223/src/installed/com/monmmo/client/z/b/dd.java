@@ -603,7 +603,7 @@ public final class dd {
         float f5 = (a4.c() + 10.0f * f4) * (1.0f - RangesKt.coerceIn(f, 0.0f, 1.0f));
         com.monmmo.client.z.l.a a5 = new com.monmmo.client.z.l.a(a4.a() + (bl ? f5 : -f5), a4.b(), a4.c(), a4.d());
         if (this.dg()) {
-            return this.dgBox(a5, bl, string, n, f2, n2, n3, string2, f3, bl2, n4, texture, list, bl4);
+            return this.dgBox(a5, bl, string, n, f2, n2, n3, string2, f3, bl2, n4, texture, list, bl4, bl3);
         }
         String string4 = bl ? (bl4 ? this.d.a("box.selfSlim.image", "box-self-slim") : this.d.a("box.self.image", "box-self")) : this.d.a("box.enemy.image", "box-enemy");
         Color color = r;
@@ -1976,7 +1976,23 @@ public final class dd {
         this.dgText(string2, a2.a() + a2.c() / 2.0f, a2.b() + (a2.d() + f3) / 2.0f, string, this.dgColor("darkglass.ink.gold", "E9C46A"), 0.0f, 1, f3);
     }
 
-    private final com.monmmo.client.z.l.a dgBox(com.monmmo.client.z.l.a a2, boolean bl, String string, int n, float f2, int n2, int n3, String string2, Float f3, boolean bl2, int n4, Texture texture, List list, boolean bl3) {
+    private final void dgWaiting() {
+        String label = DarkGlassBattle.waitingMessage();
+        if (label == null) {
+            return;
+        }
+        float s = this.i;
+        String font = this.a("action.subtitle.font", "subtitle");
+        float cap = 11.0f * s;
+        String dots = "...".substring(0, (int)((System.currentTimeMillis() / 500L) % 4L));
+        float w = Math.min(this.h.c() - 24.0f * s, Math.max(220.0f * s, this.a(label + "...", font, cap) + 32.0f * s));
+        float h = 32.0f * s;
+        com.monmmo.client.z.l.a r = new com.monmmo.client.z.l.a(MathKt.roundToInt(this.h.a() + (this.h.c() - w) / 2.0f), MathKt.roundToInt(this.h.e() - h - 32.0f * s), MathKt.roundToInt(w), MathKt.roundToInt(h));
+        this.dgPlate(r, "darkglass.plate", "glass-plate");
+        this.dgText(label + dots, r.a() + r.c() / 2.0f, r.b() + (r.d() + cap) / 2.0f, font, Color.WHITE, r.c() - 16.0f * s, 1, cap);
+    }
+
+    private final com.monmmo.client.z.l.a dgBox(com.monmmo.client.z.l.a a2, boolean bl, String string, int n, float f2, int n2, int n3, String string2, Float f3, boolean bl2, int n4, Texture texture, List list, boolean bl3, boolean trainerBattle) {
         float f4;
         Object object;
         boolean bl4;
@@ -1989,6 +2005,7 @@ public final class dd {
         float f9 = this.d.a("box.labelGap", 2.0f) * f6;
         float f10 = this.d.a("box.labelBand", 15.0f) * f6;
         boolean bl5 = bl && !bl3;
+        boolean showHpNumbers = bl5 || (!bl && !trainerBattle && n3 > 0);
         float f11 = bl5 ? (this.d.a("bar.xp.height", 5.0f) + this.d.a("box.labelGap", 2.0f) + 2.0f) * f6 : 0.0f;
         List list2 = DarkGlassBattle.slots(bl);
         float f12 = this.d.a("darkglass.party.ball", 14.0f) * f6;
@@ -2050,12 +2067,14 @@ public final class dd {
         float f22 = n3 > 0 ? RangesKt.coerceIn(f2 / (float)n3, 0.0f, 1.0f) : 0.0f;
         String string10 = n2 + this.d.a("box.numbers.separator", " / ") + n3;
         float f23 = Math.min(this.d.a("box.numbers.cap", 11.0f) * f6, 11.0f * f6);
-        float f24 = bl5 ? this.a(string10, string8, f23) + 8.0f * f6 : 0.0f;
+        float f24 = showHpNumbers ? this.a(string10, string8, f23) + 8.0f * f6 : 0.0f;
         this.dgText(string9, a2.a(), f21 + f4 / 2.0f, (String)object, this.dgColor("darkglass.ink.gold", "E9C46A"), 0.0f, 0, f4);
         com.monmmo.client.z.l.a a7 = new com.monmmo.client.z.l.a(a2.a() + f19, MathKt.roundToInt(f21 - f20 / 2.0f), RangesKt.coerceAtLeast(a2.c() - f19 - f24, 4.0f), f20);
         this.dgBar(a7, f22, this.b(f22));
-        if (bl5) {
+        if (showHpNumbers) {
             this.dgText(string10, a2.f(), f21 + f23 / 2.0f, string8, Color.WHITE, 0.0f, 2, f23);
+        }
+        if (bl5) {
             float f25 = this.d.a("bar.xp.height", 5.0f) * f6;
             float f26 = a2.b() - f9 - f25 - 1.0f * f6;
             float f27 = 6.5f * f6;
@@ -2082,6 +2101,7 @@ public final class dd {
         }
         if (!bl) {
             this.dgTurn();
+            this.dgWaiting();
         }
         com.monmmo.client.z.l.a a8 = null;
         if (string2.length() > 0 && !bl6) {
