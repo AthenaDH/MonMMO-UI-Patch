@@ -4,13 +4,14 @@
 # One-time on the server: copy monmmo-publish-mods to ~/bin/ (chmod +x) and add the nginx lines from MODS-SERVER.md.
 param(
     [string] $SourceDir = (Join-Path $PSScriptRoot '..\..\_cloud-handoff\mods-server\mods'),
-    [string] $Server = "harun@192.168.1.208"
+    [string] $Server = "harun@192.168.1.208",
+    [switch] $IncludeHdBattle   # hd-battlesprites (932 MB, private art) is only uploaded when you say so
 )
 $ErrorActionPreference = 'Stop'
 $json = Join-Path $SourceDir 'mods.json'
 if (-not (Test-Path $json)) { throw "Not found: $json" }
 $files = @(Get-ChildItem $SourceDir -File | Where-Object { $_.Name -eq 'mods.json' -or $_.Extension -eq '.zip' } | ForEach-Object { $_.FullName })
-if ($files -match 'battlesprites') { throw 'hd-battlesprites is private and must never be uploaded' }
+if (($files -match 'battlesprites') -and -not $IncludeHdBattle) { throw 'The folder holds hd-battlesprites. Add -IncludeHdBattle if you really want it on the server.' }
 
 $up = "monmmo-uploads/mods"
 ssh $Server "rm -rf ~/$up && mkdir -p ~/$up"

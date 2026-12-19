@@ -836,8 +836,15 @@ namespace MonMMOPatcher
             {
                 try
                 {
+                    // A running updater (the shortcut's, or the autostarted one) cannot be overwritten but it can be renamed.
+                    if (File.Exists(Updater))
+                    {
+                        try { File.Move(Updater, Updater + ".old" + DateTime.Now.Ticks); }
+                        catch (Exception) { }
+                    }
                     Payload.CopyTo(UpdaterName, Updater);
                     log("Installed Dark Glass update checker.");
+                    SetAutostart(true, log);
                 }
                 catch (Exception ex)
                 {
@@ -860,15 +867,34 @@ namespace MonMMOPatcher
             }
         }
 
+        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string RunValue = "MonMMO Dark Glass Bridge";
+
+        /// <summary>Per-user autostart (HKCU Run) of the update checker's bridge, so the launcher's Mods and update buttons work however the launcher is opened. Removed again by Remove.</summary>
+        public static void SetAutostart(bool on, Action<string> log)
+        {
+            try
+            {
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
+                {
+                    if (on) { k.SetValue(RunValue, "\"" + Updater + "\" --serve"); log("Start the launcher helper at sign-in (Run entry \"" + RunValue + "\")."); }
+                    else if (k.GetValue(RunValue) != null) { k.DeleteValue(RunValue); log("Removed the launcher helper's sign-in entry."); }
+                }
+            }
+            catch (Exception ex) { log("Note: could not change the sign-in entry (" + ex.Message + ")."); }
+        }
+
         public static void Remove(Action<string> log)
         {
+            SetAutostart(false, log);
             CloseRunning(log);
             if (File.Exists(DarkGlass))
             {
                 File.Delete(DarkGlass);
                 log("Removed " + PayloadName + ". The original launcher is unchanged.");
             }
-            if (File.Exists(Updater)) File.Delete(Updater);
+            foreach (Process u in Process.GetProcessesByName("DarkGlass-Updater")) { try { u.Kill(); u.WaitForExit(3000); } catch (Exception) { } }
+            if (File.Exists(Updater)) { try { File.Delete(Updater); } catch (Exception) { try { File.Move(Updater, Updater + ".old" + DateTime.Now.Ticks); } catch (Exception) { } } }
             string versionFile = Path.Combine(Dir, "version.txt");
             if (File.Exists(versionFile)) File.Delete(versionFile);
             if (File.Exists(Shortcut))

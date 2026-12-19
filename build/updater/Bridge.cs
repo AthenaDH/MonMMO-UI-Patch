@@ -57,7 +57,7 @@ namespace DarkGlassUpdater
                 new Thread(() => Accept(v6)) { IsBackground = true }.Start();
             }
             catch (Exception ex) { Program.Log("no IPv6 loopback listener: " + ex.Message); }
-            if (!Program.NoWatch)
+            if (!Program.NoWatch && !Program.Resident)
             {
                 Thread watch = new Thread(() =>
                 {

@@ -36,6 +36,26 @@ namespace DarkGlassUpdater
         public static string Feed = FeedBase;
         public static int Port = 47613;
         public static bool NoWatch;
+        /// <summary>Keep the bridge up when the launcher is closed (autostart at logon, or --resident).</summary>
+        public static bool Resident;
+        public const string RunValue = "MonMMO Dark Glass Bridge";
+        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+        public static bool AutostartOn()
+        {
+            try { using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(RunKey)) return k != null && k.GetValue(RunValue) != null; }
+            catch (Exception) { return false; }
+        }
+
+        /// <summary>Per-user autostart (HKCU Run) of "DarkGlass-Updater.exe --serve" so the launcher's Mods/Update buttons work however it was opened.</summary>
+        public static void SetAutostart(bool on, string exe)
+        {
+            using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
+            {
+                if (on) k.SetValue(RunValue, "\"" + exe + "\" --serve");
+                else if (k.GetValue(RunValue) != null) k.DeleteValue(RunValue);
+            }
+        }
         public static string ExtraModsDir;
         public static string[] AppOrigins = { "http://tauri.localhost", "https://tauri.localhost", "tauri://localhost" };
         private static readonly string LogPath = Path.Combine(Path.GetTempPath(), "darkglass-updater.log");
@@ -63,6 +83,14 @@ namespace DarkGlassUpdater
             }
             Feed = feed;
             NoWatch = args.Contains("--no-watch");
+            Resident = args.Contains("--resident") || AutostartOn();
+            if (args.Contains("--autostart-on") || args.Contains("--autostart-off"))
+            {
+                // Run by hand (or by the patcher) to switch the per-user autostart. No window.
+                SetAutostart(args.Contains("--autostart-on"), Path.Combine(LauncherDir, "DarkGlass-Updater.exe"));
+                Log("autostart " + (args.Contains("--autostart-on") ? "on" : "off"));
+                return 0;
+            }
             CleanOld();
             Game.SkipLauncher = args.Contains("--no-launcher-update");
             Application.EnableVisualStyles();
