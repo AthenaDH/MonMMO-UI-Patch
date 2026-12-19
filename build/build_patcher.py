@@ -34,7 +34,7 @@ ASSETS = HERE / "patcher-assets"
 CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
 REFS = ["System.dll", "System.Core.dll", "System.Drawing.dll", "System.Windows.Forms.dll",
         "System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll", "System.Web.Extensions.dll"]
-SIDE_PAYLOAD = ["MonMMO-DarkGlass-Minimap1.jar", "MonMMO-DarkGlass-Minimap2.jar", "monmmo-launcher-darkglass.exe",
+SIDE_PAYLOAD = ["MonMMO-DarkGlass-Minimap1.jar", "MonMMO-DarkGlass-Minimap2.jar", "monmmo-launcher-darkglass.exe", "DarkGlass-Updater.exe",
                 "monmmo-launcher-darkglass.part0", "monmmo-launcher-darkglass.part1"]
 
 
