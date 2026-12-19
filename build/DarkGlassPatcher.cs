@@ -806,11 +806,13 @@ namespace MonMMOPatcher
             CloseRunning(log);
             long n = Payload.CopyTo(PayloadName, DarkGlass);
             log("Installed " + PayloadName + " (" + (n / (1024 * 1024)) + " MB) beside the original launcher, which is left untouched.");
+            try { File.WriteAllText(Path.Combine(Dir, "version.txt"), "1.7.5", new UTF8Encoding(false)); } catch (Exception) { }
             if (shortcut)
             {
                 try
                 {
-                    CreateShortcut(Shortcut, DarkGlass, Dir);
+                    string updaterExe = Path.Combine(Dir, "DarkGlass-Updater.exe");
+                    CreateShortcut(Shortcut, File.Exists(updaterExe) ? updaterExe : DarkGlass, Dir);
                     log("Created desktop shortcut \"MonMMO Dark Glass\".");
                 }
                 catch (Exception ex)

@@ -195,6 +195,17 @@ public final class MergeStock {
         });
     }
 
+    private static boolean isPcSearchTarget(MethodModel mm) {
+        String n = mm.methodName().stringValue();
+        String d = mm.methodType().stringValue();
+        return (n.equals("a") && d.equals("(Lcom/monmmo/client/z/l;Lcom/monmmo/client/z/l/a;Lcom/monmmo/client/z/g/dw;)V"))
+            || (n.equals("a") && d.equals("(Lcom/monmmo/client/z/l;Lcom/monmmo/client/z/l/a;Lcom/monmmo/client/ab/kk;ZLcom/monmmo/client/z/g/dd;)V"))
+            || (n.equals("a") && d.equals("(FFLcom/monmmo/client/z/l/a;)Z"))
+            || (n.equals("h") && d.equals("()Z"))
+            || (n.equals("a") && d.equals("(C)Z"))
+            || (n.equals("c") && d.equals("(I)Z"));
+    }
+
     private static byte[] merge(byte[] patchBytes, byte[] stockBytes) {
         ClassFile cf = classFile;
         ClassModel patched = cf.parse(patchBytes);
@@ -262,6 +273,57 @@ public final class MergeStock {
                                     if (rep != null) {
                                         cb.ldc(rep);
                                         return;
+                                    }
+                                }
+                                cb.with(ce);
+                            });
+                        } else {
+                            mb.with(me);
+                        }
+                    });
+                } else if (internalName.equals("com/monmmo/client/z/g/ag")
+                        && element instanceof MethodModel mm
+                        && isPcSearchTarget(mm)) {
+                    builder.transformMethod(mm, (mb, me) -> {
+                        if (me instanceof CodeModel cm) {
+                            boolean alreadyHooked = cm.elementList().stream().anyMatch(ce ->
+                                ce instanceof java.lang.classfile.instruction.InvokeInstruction ii && ii.owner().asInternalName().equals("darkglass/PcSearch"));
+                            if (alreadyHooked) {
+                                mb.with(me);
+                                return;
+                            }
+                            String mName = mm.methodName().stringValue();
+                            String mDesc = mm.methodType().stringValue();
+                            ClassDesc pcSearch = ClassDesc.ofInternalName("darkglass/PcSearch");
+                            boolean[] atStart = { true };
+                            mb.transformCode(cm, (cb, ce) -> {
+                                if (atStart[0]) {
+                                    atStart[0] = false;
+                                    if (mName.equals("a") && mDesc.equals("(FFLcom/monmmo/client/z/l/a;)Z")) {
+                                        cb.aload(0).fload(1).fload(2);
+                                        cb.invokestatic(pcSearch, "onClick", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;FF)Z"));
+                                        cb.ifThen(Opcode.IFNE, b -> { b.iconst_1(); b.ireturn(); });
+                                    } else if (mName.equals("h") && mDesc.equals("()Z")) {
+                                        cb.aload(0);
+                                        cb.invokestatic(pcSearch, "isFocused", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;)Z"));
+                                        cb.ifThen(Opcode.IFNE, b -> { b.iconst_1(); b.ireturn(); });
+                                    } else if (mName.equals("a") && mDesc.equals("(C)Z")) {
+                                        cb.aload(0).iload(1);
+                                        cb.invokestatic(pcSearch, "onChar", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;C)Z"));
+                                        cb.ifThen(Opcode.IFNE, b -> { b.iconst_1(); b.ireturn(); });
+                                    } else if (mName.equals("c") && mDesc.equals("(I)Z")) {
+                                        cb.aload(0).iload(1);
+                                        cb.invokestatic(pcSearch, "onKey", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;I)Z"));
+                                        cb.ifThen(Opcode.IFNE, b -> { b.iconst_1(); b.ireturn(); });
+                                    }
+                                }
+                                if (ce instanceof ReturnInstruction) {
+                                    if (mName.equals("a") && mDesc.equals("(Lcom/monmmo/client/z/l;Lcom/monmmo/client/z/l/a;Lcom/monmmo/client/z/g/dw;)V")) {
+                                        cb.aload(0).aload(1).aload(2).aload(3);
+                                        cb.invokestatic(pcSearch, "drawBar", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"));
+                                    } else if (mName.equals("a") && mDesc.equals("(Lcom/monmmo/client/z/l;Lcom/monmmo/client/z/l/a;Lcom/monmmo/client/ab/kk;ZLcom/monmmo/client/z/g/dd;)V")) {
+                                        cb.aload(0).aload(1).aload(2).aload(3);
+                                        cb.invokestatic(pcSearch, "onSlot", MethodTypeDesc.ofDescriptor("(Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)V"));
                                     }
                                 }
                                 cb.with(ce);
