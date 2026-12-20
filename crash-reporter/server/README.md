@@ -4,7 +4,7 @@ When MonMMO crashes with the Dark Glass patch installed, a window asks the playe
 Pressing **Send report** posts their message, the error and the last ~400 KB of the game log to
 `https://darkglass.nl/api/crash`. You read them at `https://darkglass.nl/crash-admin/` (password protected).
 
-## Game side (`crash-reporter/`)
+## Game side (`crash-reporter/client/`)
 - `com.monmmo.darkglass.CrashBoot` is the game's entry point while the HUD is installed: the patcher sets
   `app.mainclass` to it in MonMMO.cfg and passes the real one as `-Ddarkglass.main=...`. Restore puts the
   original back. The patcher only does this when the HUD jar contains CrashBoot.
@@ -17,14 +17,14 @@ Pressing **Send report** posts their message, the error and the last ~400 KB of 
 - Build: `python build/add_crash_reporter.py <MonMMO-DarkGlass-Patch.jar>` adds the classes to a patch jar.
 - Testing hooks: `-Ddarkglass.crash.url=<url>` (another receiver), `-Ddarkglass.crash.off=true`.
 
-## Server side (`crash-server/`)
+## Server side (`crash-reporter/server/`)
 - `crash_receiver.py`: Python 3 standard library only, listens on 127.0.0.1:8787 behind nginx.
   Stores `/var/lib/darkglass-crash/<yyyy-mm>/<id>/report.json` + `log.txt.gz`, deletes the oldest past 2 GB,
   12 reports per IP per hour (nginx also limits to 10/min).
 - `install.sh` (as root on the web server) installs the systemd service, asks once for the admin password,
   adds `include snippets/darkglass-crash.conf;` to the darkglass.nl nginx site (backup kept, rolled back if
   `nginx -t` fails) and reloads nginx.
-- From the Windows PC: `powershell -ExecutionPolicy Bypass -File crash-server\Deploy-CrashServer.ps1`.
+- From the Windows PC: `powershell -ExecutionPolicy Bypass -File crash-reporter\server\Deploy-CrashServer.ps1`.
 - Optional Discord ping per report: put `DG_CRASH_WEBHOOK=https://discord.com/api/webhooks/...` in
   `/etc/darkglass-crash.env` and `systemctl restart darkglass-crash`.
 - The front proxy must allow 1 MB request bodies on `/api/crash` (nginx's default is exactly 1 MB; the game

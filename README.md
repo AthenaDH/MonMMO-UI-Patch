@@ -2,7 +2,7 @@
 
 A non-destructive UI and quality-of-life patch for **MonMMO**, built around a **Dark Glass** theme: HD minimap with an Encounters drawer, Link Party trainer bar, Encounter Tracker, Dark Glass battle screens, PC search, instant-text options and a patcher, launcher and updater that install and update it in a few clicks.
 
-**Current release: v1.8.1, for client 0.2.226.** The full history from v1.7.0 on is in [`CHANGELOG-v1.7.0-to-v1.8.1.md`](CHANGELOG-v1.7.0-to-v1.8.1.md); release notes for each version are on the [Releases page](https://github.com/AthenaDH/MonMMO-UI-Patch/releases).
+**Current release: v1.8.1, for client 0.2.226.** The full history from v1.7.0 on is in [`docs/CHANGELOG-v1.7.0-to-v1.8.1.md`](docs/CHANGELOG-v1.7.0-to-v1.8.1.md); release notes for each version are on the [Releases page](https://github.com/AthenaDH/MonMMO-UI-Patch/releases).
 
 > **Quick install:** download `MonMMO-Patcher.exe` from the [latest release](https://github.com/AthenaDH/MonMMO-UI-Patch/releases/latest), close MonMMO and the launcher, run it and choose *Install / Update*. The patcher needs the game updated to client 0.2.226 first (it checks for `client-0.2.226.jar`).
 >
@@ -45,19 +45,19 @@ Mods are no longer bundled with the patcher. The launcher's **Mods** tab lists t
 - **MonMMO Patcher** (`build/DarkGlassPatcher.cs`): a Dark Glass wizard (Welcome, Options, Progress). One jar, `MonMMO-DarkGlass-Patch.jar`, carries the HUD, battle UI, minimap and crash reporter and goes first on the `app\MonMMO.cfg` classpath. It also installs the launcher and the update checker. CLI: `--install`, `--restore`, `--launcher-install`, `--launcher-remove`, `--mod-install <folder>`, `--mod-uninstall <folder>`, each with optional `--dir <game folder>`.
 - **Dark Glass Launcher** (`Launcher/`): `monmmo-launcher-darkglass.exe` sits beside the untouched original launcher in `%LOCALAPPDATA%\MonMMO Launcher`. It has a *Check for patch update* button, a *Patch news* tab and the *Mods* tab.
 - **Update checker** (`build/DarkGlassUpdater.cs`, server side in `build/update-server`): started by the desktop shortcut; a local helper starts at sign-in so the launcher's buttons work however it was opened.
-- **Crash server** (`crash-server/`): the receiver and nginx setup for crash reports.
+- **Crash server** (`crash-reporter/server/`): the receiver and nginx setup for crash reports.
 
 ## Repository layout
 
 | Path | What it holds |
 |---|---|
 | `src/` | Modified and new decompiled client classes (the list is `MODIFIED_REL` in `build/shadow_compile.py`). New tracked files need `git add -f`. |
-| `port-0.2.223/`, `port-0.2.225/`, `port-0.2.226/` | Port tooling and sources that carry the patch to each client version (class/member remap, compile, audit). Start with [`port-0.2.223/README.md`](port-0.2.223/README.md). |
+| `ports/0.2.223/`, `ports/0.2.225/`, `ports/0.2.226/` | Port tooling and sources that carry the patch to each client version (class/member remap, compile, audit). Start with [`ports/0.2.223/README.md`](ports/0.2.223/README.md). |
 | `build/` | Shadow compiler, jar packager, patcher, updater, mod converters, auto-follow, update server and incremental build scripts. |
-| `crash-reporter/`, `crash-server/` | Client crash reporter and the server that receives reports. |
+| `crash-reporter/` | Client crash reporter and the server that receives reports. |
 | `Launcher/`, `build/launcher-frontend/` | Dark Glass launcher front end (Mods page). |
 | `minimap data/`, `pokemon_pixel_badges_transparent/`, `assets/` | Minimap tiles and tables, pixel badges, UI marks. |
-| `tests/`, `todo.md`, `README-FOLDERS.md` | Smoke tests, open items, local folder layout notes. |
+| `tests/`, `docs/`, `scripts/` | Smoke tests; changelog, todo and folder-layout notes; install/revert .bat helpers. |
 
 ## Building from source
 Prerequisites: the installed MonMMO client (`%LOCALAPPDATA%\MonMMO\game\MonMMO\app\`), Java (JDK 11 for the 0.2.222 sources; the ports compile against the game's own Java 25), Python 3, and .NET Framework 4 `csc.exe` (or `mcs`) for the patcher.
@@ -66,7 +66,7 @@ Prerequisites: the installed MonMMO client (`%LOCALAPPDATA%\MonMMO\game\MonMMO\a
 2. **Package the jar** (bundles `minimap data/`): `python build/package_patch.py` produces `dist/MonMMO-DarkGlass-Patch.jar`
 3. **Build the patcher**: `python build/build_patcher.py --jar <patch jar> --payload <folder with launcher and minimap jars>`
 
-For the current client (0.2.226), sources and remaps are driven from `port-0.2.226/tools` (see `port-0.2.223/README.md` for the recipe). To change a few classes without rebuilding everything, use `build/incremental_build.py`, which merges your compiled classes into a copy of the installed jar. Paths default to a Windows setup; `shadow_compile.py` and `package_patch.py` accept the environment overrides `MONMMO_APP_DIR`, `MONMMO_WS` and `MONMMO_CLIENT_JAR`.
+For the current client (0.2.226), sources and remaps are driven from `ports/0.2.226/tools` (see `ports/0.2.223/README.md` for the recipe). To change a few classes without rebuilding everything, use `build/incremental_build.py`, which merges your compiled classes into a copy of the installed jar. Paths default to a Windows setup; `shadow_compile.py` and `package_patch.py` accept the environment overrides `MONMMO_APP_DIR`, `MONMMO_WS` and `MONMMO_CLIENT_JAR`.
 
 ## Tech
 Java 25 client with LibGDX 1.14.2 (LWJGL3) and Kotlin stdlib; CFR for decompiling; Python 3 for build and port tooling; C# .NET Framework 4 (WinForms and CLI) for the patcher and updater; a Tauri-based launcher; nginx and Python for the update and crash servers. Results are checked with `java -Xverify:all`, cross-class ABI audits and headless LibGDX smoke tests.

@@ -1,4 +1,4 @@
-"""Compile the Dark Glass crash reporter (crash-reporter/src) and add it to a patch jar.
+"""Compile the Dark Glass crash reporter (crash-reporter/client/src) and add it to a patch jar.
 
     python build/add_crash_reporter.py <MonMMO-DarkGlass-Patch.jar> [--out <jar>]
 
@@ -15,7 +15,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "crash-reporter" / "src"
+SRC = ROOT / "crash-reporter" / "client" / "src"
 PREFIX = "com/monmmo/darkglass/"
 
 

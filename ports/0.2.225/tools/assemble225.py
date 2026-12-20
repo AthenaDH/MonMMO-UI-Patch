@@ -3,8 +3,8 @@
 from pathlib import Path
 from zipfile import ZipFile, ZIP_DEFLATED
 
-ROOT = Path(__file__).resolve().parents[2]
-SOURCE = ROOT / "port-0.2.225" / "tools" / "DarkGlass-225.jar"
+ROOT = Path(__file__).resolve().parents[3]
+SOURCE = ROOT / "ports" / "0.2.225" / "tools" / "DarkGlass-225.jar"
 OUTPUT = ROOT / "dist" / "MonMMO-DarkGlass-Patch-0.2.225.jar"
 OVERLAY = ROOT / "build" / "verify" / "port225-menus" / "overlay"
 ROWS = (

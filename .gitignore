@@ -84,4 +84,4 @@ HD-Battle-Server/
 MODS/
 
 # Crash receiver admin login (local only)
-crash-server/crash-admin-login.txt
+crash-reporter/server/crash-admin-login.txt
