@@ -3,11 +3,11 @@
     python build/build_patcher.py [--jar <patch jar with title art>] [--payload <dir>] [--out <dir>] [--embed-all]
 
 Inputs (all optional, a missing one just greys out that option in the wizard):
-  --jar      Dark Glass patch jar that still holds the title art (e.g. the installed
-             app\\MonMMO-DarkGlass-Patch.jar). It is split into MonMMO-DarkGlass-Patch.jar (HUD)
-             and MonMMO-DarkGlass-TitleArt.jar by split_title_art.py.
-  --payload  Folder with MonMMO-DarkGlass-Minimap1.jar, MonMMO-DarkGlass-Minimap2.jar and
-             monmmo-launcher-darkglass.exe (or its .part0/.part1). Copied to <out>\\payload.
+  --jar      The Dark Glass patch jar (HUD, battle UI, Mart, title art), e.g. the installed
+             app\\MonMMO-DarkGlass-Patch.jar.
+  --payload  Folder with MonMMO-DarkGlass-Minimap1.jar / Minimap2.jar (merged into the patch
+             jar, so the game loads ONE Dark Glass jar) and monmmo-launcher-darkglass.exe (or
+             its .part0/.part1, copied to <out>\\payload unless --embed-all).
   --embed-all  Also embed the minimap jars and launcher in the exe instead of shipping them in
              the payload folder (launcher .part0/.part1 are joined first).
   --mods     Folder whose subfolders are converted mod packages (*-manifest.json + *.zip, from
@@ -35,7 +35,8 @@ ASSETS = HERE / "patcher-assets"
 CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
 REFS = ["System.dll", "System.Core.dll", "System.Drawing.dll", "System.Windows.Forms.dll",
         "System.IO.Compression.dll", "System.IO.Compression.FileSystem.dll", "System.Web.Extensions.dll"]
-SIDE_PAYLOAD = ["MonMMO-DarkGlass-Minimap1.jar", "MonMMO-DarkGlass-Minimap2.jar", "monmmo-launcher-darkglass.exe", "DarkGlass-Updater.exe",
+MERGE_INTO_PATCH = ["MonMMO-DarkGlass-TitleArt.jar", "MonMMO-DarkGlass-Minimap1.jar", "MonMMO-DarkGlass-Minimap2.jar"]
+SIDE_PAYLOAD = ["monmmo-launcher-darkglass.exe", "DarkGlass-Updater.exe",
                 "monmmo-launcher-darkglass.part0", "monmmo-launcher-darkglass.part1"]
 
 
@@ -86,8 +87,20 @@ def main():
 
     resources = []  # (file, resource name)
     if a.jar:
-        subprocess.run([sys.executable, str(HERE / "split_title_art.py"), str(a.jar), str(work)], check=True)
-        resources += [(work / n, n) for n in ("MonMMO-DarkGlass-Patch.jar", "MonMMO-DarkGlass-TitleArt.jar")]
+        import zipfile
+        merged = work / "MonMMO-DarkGlass-Patch.jar"
+        sources = [a.jar] + ([a.payload / n for n in MERGE_INTO_PATCH if (a.payload / n).is_file()] if a.payload else [])
+        seen = set()
+        with zipfile.ZipFile(merged, "w", zipfile.ZIP_DEFLATED) as zout:
+            for src in sources:
+                with zipfile.ZipFile(src) as zin:
+                    for info in zin.infolist():
+                        if info.filename in seen:
+                            continue  # first jar wins (the patch jar)
+                        seen.add(info.filename)
+                        zout.writestr(info, zin.read(info))
+        print(f"MonMMO-DarkGlass-Patch.jar: {len(seen)} entries from {', '.join(s.name for s in sources)}, {merged.stat().st_size:,} bytes")
+        resources.append((merged, merged.name))
     bg = ASSETS / "wizard-bg.jpg"
     if bg.is_file():
         resources.append((bg, bg.name))
