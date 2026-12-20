@@ -8,11 +8,14 @@ converted art is kept in this repository: run them on your own `.mod` files.
 |---|---|---|
 | `convert_hd_items.py` | HD items DW (Verdep) | `ui/icons/item/<wireId>.png` for the 586 items MonMMO has (PokeMMO and MonMMO share item wire ids). 48x48; every screen fits icons into a fixed box. |
 | `convert_better_shiny.py` | Better Shiny Mod + aura (zDaarkraai) | `ui/battle/species/<stem>-anim-shinyaura.png` + `shinyAnim` / `backShinyAnim` entries in `species/index.json` (animated aura on shiny fronts and backs), shiny front/back stills, Gen 1-4 `sprites/4/shiny/<sheet>.png` and Gen 5 `sprites/followers-mod/<10000+dex>.png` followers. |
+| `convert_gen8_icons.py` | Gen. 8 Style Icons Revised (Lynet) | `ui/icons/mon/<species>.png` and `-shiny.png` for species present in the supplied mod. Neutral art is used when available; the current client icon lookup does not select gender or form. |
 
 ```
 python3 build/mods/convert_hd_items.py  "<mod>" <game>/baked/ui/items.json out/hd
 python3 build/mods/convert_better_shiny.py "<mod>" <game>/baked out/shiny     # ~3 min, pngquant optional
 python3 build/mods/pack_parts.py out/shiny dist/better-shiny better-shiny "Better Shiny"
+python3 build/mods/convert_gen8_icons.py "Mods/Original .mod files/gen8-style-icons-revised" <game>/baked out/gen8-icons
+python3 build/mods/pack_parts.py out/gen8-icons Mods/converted/gen8-icons gen8-icons "Gen. 8 Style Icons Revised"
 ```
 
 `pack_parts.py` makes a folder with `Install-*.bat` / `Uninstall-*.bat`
