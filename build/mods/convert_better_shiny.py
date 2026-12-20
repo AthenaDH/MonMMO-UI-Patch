@@ -256,6 +256,23 @@ def main() -> None:
                    "from the user's own 'Better Shiny Mod + aura' (zDaarkraai).",
         "baseSha256": hashlib.sha256(idx_bytes).hexdigest(),
     }
+    # The patcher merges these per-species fields into whatever index.json the game has
+    # (a re-bake or another mod changes the file's bytes but not the species), instead of
+    # replacing it. Shiny strips are always set; the one-cell idle strips only where the
+    # game's record has no idle strip of its own (another mod's animation wins).
+    base = json.loads(idx_bytes)
+    index_patch = {"comment": "Per-species fields from Better Shiny Mod + aura (zDaarkraai). The installer merges "
+                              "them into the game's current ui/battle/species/index.json.",
+                   "format": 2, "ifMissing": ["anim", "backAnim"],
+                   "shinyAuraMod": index["shinyAuraMod"]}
+    for table in ("sprites", "femaleSprites"):
+        index_patch[table] = {}
+        for d, r in index.get(table, {}).items():
+            old = base.get(table, {}).get(d, {})
+            fields = {k: r[k] for k in ("anim", "backAnim", "shinyAnim", "backShinyAnim") if k in r and r[k] != old.get(k)}
+            if fields:
+                index_patch[table][d] = fields
+    (out / "better-shiny-index-patch.json").write_text(json.dumps(index_patch, indent=1), encoding="utf-8")
     species_out.mkdir(parents=True, exist_ok=True)
     (species_out / "index.json").write_text(json.dumps(index, indent=1, ensure_ascii=False), encoding="utf-8")
 
@@ -301,6 +318,7 @@ def main() -> None:
     files.append("ui/battle/species/index.json")
     (out / "better-shiny-manifest.json").write_text(json.dumps({
         "mod": Path(a.mod).name, "backupDir": "baked.before-shiny", "indexBaseSha256": hashlib.sha256(idx_bytes).hexdigest(),
+        "indexPatch": "better-shiny-index-patch.json",
         "battleAnims": added, "backAnims": back_added, "followerSheets": len(fol_files), "files": files}, indent=1),
         encoding="utf-8")
     print(f"battle anims: {added} front + {back_added} back ({idle_added} one-cell idle strips added), "

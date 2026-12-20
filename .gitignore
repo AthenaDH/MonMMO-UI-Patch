@@ -72,7 +72,7 @@ src/
 !src/com/monmmo/client/z/b/cw.java
 !src/com/monmmo/client/z/b/cx.java
 
-# Local folders (organized 2026-12-12), never commit
+# Local folders, never commit (release builds, private packages, mod art)
 Patcher/
 PRIVATE - do not publish/
 Mods/

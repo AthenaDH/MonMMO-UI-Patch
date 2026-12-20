@@ -219,6 +219,14 @@ public final class MinimapWidget {
         return resolveAssetTables();
     }
 
+    /** G hotkey entry used by HudLayout's input processor; same flag as {@link #handleKeyDown}. */
+    public static void toggleHidden() {
+        minimapHidden = !minimapHidden;
+        if (minimapHidden) {
+            clearActiveBounds();
+        }
+    }
+
     public static boolean handleKeyDown(int keycode) {
         if (keycode == com.badlogic.gdx.Input.Keys.G) {
             minimapHidden = !minimapHidden;

@@ -59,6 +59,16 @@ public final class WindowOcclusion {
         return covers(w, screenX, screen.d() - screenY, screen);
     }
 
+    /** True while any game window (Bag, PC, Market, a dialog with a text field, ...) is open. */
+    public static boolean anyWindowOpen() {
+        try {
+            dt w = windows();
+            return w != null && w.t();
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
     /** True when the pointer (raw screen position) is over an open window; for wheel events. */
     public static boolean coversPointer() {
         if (Gdx.input == null) {

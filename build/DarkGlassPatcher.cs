@@ -1,4 +1,4 @@
-// MonMMO Dark Glass Patcher: a step-by-step wizard (Welcome -> Options -> Progress) that installs or
+﻿// MonMMO Dark Glass Patcher: a step-by-step wizard (Welcome -> Options -> Progress) that installs or
 // restores the Dark Glass client patch parts, the Dark Glass launcher, and converted mod packages.
 //
 // Payload files (jars, launcher exe) are taken from, in order: resources embedded in this exe,
@@ -10,7 +10,10 @@
 // Build: build/build_patcher.py (csc on Windows, mcs elsewhere).
 // CLI:   --install / --restore [--dir <game folder>]        client parts, no UI
 //        --mod-install / --mod-uninstall <folder> [--dir ...] converted mod packages in <folder>
+//                                                            ("<built in>" = the built-in ones + Moving Battlers)
 //        --launcher-install / --launcher-remove              Dark Glass launcher
+//        --mods-json [--dir ...]                             mods this patcher offers, as JSON (launcher Mods page)
+//        --mod-set <backupDir> on|off [--dir ...]            install or remove one of them
 
 using System;
 using System.Collections;
@@ -598,6 +601,8 @@ namespace MonMMOPatcher
     {
         public const string JarPrefix = "MonMMO-DarkGlass-";
         public const string SupportedVersion = "0.2.225";
+        public const string PatchVersion = "1.7.11";
+        public const string VersionFile = "MonMMO-DarkGlass.version";
 
         public static readonly ClientPart[] Parts =
         {
@@ -620,6 +625,19 @@ namespace MonMMOPatcher
                 Jars = new[] { "MonMMO-DarkGlass-Minimap1.jar", "MonMMO-DarkGlass-Minimap2.jar" }
             },
         };
+
+        /// <summary>Stand-alone hot-fix jars from earlier builds, now folded into the HUD jar. Deleted on every classpath sync.</summary>
+        public static readonly string[] ObsoleteJars = { "MonMMO-DarkGlass-MinimapFix.jar" };
+
+        /// <summary>
+        /// The crash reporter's entry point inside the HUD jar. While the HUD is installed MonMMO.cfg starts this
+        /// class; it logs the game's output, runs the game's own main (passed as -Ddarkglass.main) and asks the
+        /// player what they were doing when the game crashes. JVM crash files go to darkglass\crashes.
+        /// </summary>
+        public const string CrashMain = "com.monmmo.darkglass.CrashBoot";
+        public const string GameMain = "com.monmmo.client.DesktopLauncherKt";
+        private const string CrashMainOption = "java-options=-Ddarkglass.main=";
+        private const string CrashErrorFileOption = "java-options=-XX:ErrorFile=$ROOTDIR\\darkglass\\crashes\\hs_err_pid%p.log";
 
         /// <summary>Every jar in classpath order (Dark Glass jars must come before the client's own).</summary>
         public static IEnumerable<string> AllJars { get { return Parts.SelectMany(p => p.Jars); } }
@@ -751,8 +769,18 @@ namespace MonMMOPatcher
         {
             string cfgPath = Path.Combine(appDir, "MonMMO.cfg");
             string bakPath = Path.Combine(appDir, "MonMMO.cfg.bak");
+            foreach (string jar in ObsoleteJars)
+            {
+                string p = Path.Combine(appDir, jar);
+                if (File.Exists(p))
+                {
+                    File.Delete(p);
+                    log("Removed the old " + jar + ".");
+                }
+            }
             string[] lines = File.ReadAllLines(cfgPath, Encoding.UTF8);
             List<string> clean = lines.Where(l => l.IndexOf(JarPrefix, StringComparison.OrdinalIgnoreCase) < 0).ToList();
+            UnhookCrashReporter(clean);
 
             if (!File.Exists(bakPath))
             {
@@ -769,10 +797,75 @@ namespace MonMMOPatcher
                 at = app < 0 ? 0 : app + 1;
             }
             clean.InsertRange(at, wanted);
+            string hud = Path.Combine(appDir, "MonMMO-DarkGlass-Patch.jar");
+            if (HasCrashReporter(hud))
+            {
+                HookCrashReporter(clean);
+                log("The crash reporter starts with the game (logs in darkglass\\logs).");
+            }
             File.WriteAllLines(cfgPath, clean.ToArray(), new UTF8Encoding(false));
+            string versionPath = Path.Combine(appDir, VersionFile);
+            if (File.Exists(Path.Combine(appDir, "MonMMO-DarkGlass-Patch.jar"))) File.WriteAllText(versionPath, PatchVersion + Environment.NewLine);
+            else if (File.Exists(versionPath)) File.Delete(versionPath);
             log(wanted.Count == 0
                 ? "MonMMO.cfg is back to the original classpath."
                 : "MonMMO.cfg now loads " + wanted.Count + " Dark Glass jar(s).");
+        }
+
+        /// <summary>True when the HUD jar carries the crash reporter (older jars do not: never point the cfg at a missing class).</summary>
+        private static bool HasCrashReporter(string jar)
+        {
+            if (!File.Exists(jar)) return false;
+            try
+            {
+                using (ZipArchive z = ZipFile.OpenRead(jar))
+                {
+                    return z.GetEntry(CrashMain.Replace('.', '/') + ".class") != null;
+                }
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Puts the game's own main class back and drops the crash reporter's java-options.</summary>
+        private static void UnhookCrashReporter(List<string> cfg)
+        {
+            string realMain = null;
+            foreach (string l in cfg)
+            {
+                if (l.StartsWith(CrashMainOption, StringComparison.OrdinalIgnoreCase)) realMain = l.Substring(CrashMainOption.Length).Trim();
+            }
+            cfg.RemoveAll(l => l.StartsWith(CrashMainOption, StringComparison.OrdinalIgnoreCase)
+                            || l.Equals(CrashErrorFileOption, StringComparison.OrdinalIgnoreCase));
+            int mi = cfg.FindIndex(l => l.StartsWith("app.mainclass=", StringComparison.OrdinalIgnoreCase));
+            if (mi >= 0 && cfg[mi].Substring("app.mainclass=".Length).Trim() == CrashMain)
+            {
+                cfg[mi] = "app.mainclass=" + (string.IsNullOrEmpty(realMain) ? GameMain : realMain);
+            }
+        }
+
+        /// <summary>Starts the game through the crash reporter (call on a cfg that UnhookCrashReporter cleaned).</summary>
+        private static void HookCrashReporter(List<string> cfg)
+        {
+            int mi = cfg.FindIndex(l => l.StartsWith("app.mainclass=", StringComparison.OrdinalIgnoreCase));
+            string realMain = mi >= 0 ? cfg[mi].Substring("app.mainclass=".Length).Trim() : GameMain;
+            if (mi >= 0) cfg[mi] = "app.mainclass=" + CrashMain;
+            else
+            {
+                int app = cfg.FindIndex(l => l.Trim().Equals("[Application]", StringComparison.OrdinalIgnoreCase));
+                cfg.Insert(app < 0 ? 0 : app + 1, "app.mainclass=" + CrashMain);
+            }
+            int jo = cfg.FindIndex(l => l.Trim().Equals("[JavaOptions]", StringComparison.OrdinalIgnoreCase));
+            if (jo < 0)
+            {
+                cfg.Add("");
+                cfg.Add("[JavaOptions]");
+                jo = cfg.Count - 1;
+            }
+            cfg.Insert(jo + 1, CrashMainOption + realMain);
+            cfg.Insert(jo + 2, CrashErrorFileOption);
         }
     }
 
@@ -852,6 +945,7 @@ namespace MonMMOPatcher
                 }
             }
             MarkVersion();
+            KeepPatcher(log);
             if (shortcut)
             {
                 try
@@ -884,10 +978,37 @@ namespace MonMMOPatcher
             catch (Exception ex) { log("Note: could not change the sign-in entry (" + ex.Message + ")."); }
         }
 
+        public static readonly string KeptPatcher = Path.Combine(Dir, "darkglass", "MonMMO-Patcher.exe");
+
+        /// <summary>A copy of this patcher beside the launcher: the launcher's Mods page switches mods with it.</summary>
+        private static void KeepPatcher(Action<string> log)
+        {
+            try
+            {
+                string self = Assembly.GetExecutingAssembly().Location;
+                if (string.Equals(Path.GetFullPath(self), Path.GetFullPath(KeptPatcher), StringComparison.OrdinalIgnoreCase)) return;
+                Directory.CreateDirectory(Path.GetDirectoryName(KeptPatcher));
+                string tmp = KeptPatcher + ".tmp";
+                File.Copy(self, tmp, true);
+                if (File.Exists(KeptPatcher)) File.Delete(KeptPatcher);
+                File.Move(tmp, KeptPatcher);
+                log("Kept a copy of the patcher for the launcher's Mods page.");
+            }
+            catch (Exception ex)
+            {
+                log("Note: the launcher's Mods page will not work (" + ex.Message + ").");
+            }
+        }
+
         public static void Remove(Action<string> log)
         {
             SetAutostart(false, log);
             CloseRunning(log);
+            try { if (File.Exists(KeptPatcher)) File.Delete(KeptPatcher); } catch (Exception) { }
+            if (File.Exists(Updater))
+            {
+                try { File.Delete(Updater); log("Removed the Dark Glass Updater."); } catch (Exception) { }
+            }
             if (File.Exists(DarkGlass))
             {
                 File.Delete(DarkGlass);
@@ -913,7 +1034,7 @@ namespace MonMMOPatcher
             Type st = sc.GetType();
             st.InvokeMember("TargetPath", BindingFlags.SetProperty, null, sc, new object[] { target });
             st.InvokeMember("WorkingDirectory", BindingFlags.SetProperty, null, sc, new object[] { workDir });
-            st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { target + ",0" });
+            st.InvokeMember("IconLocation", BindingFlags.SetProperty, null, sc, new object[] { (File.Exists(DarkGlass) ? DarkGlass : target) + ",0" });
             st.InvokeMember("Description", BindingFlags.SetProperty, null, sc, new object[] { "MonMMO Launcher (Dark Glass)" });
             st.InvokeMember("Save", BindingFlags.InvokeMethod, null, sc, null);
             Marshal.FinalReleaseComObject(sc);
@@ -935,6 +1056,24 @@ namespace MonMMOPatcher
         public string ModName;
         public string BackupDir;
         public string IndexSha;
+        /// <summary>Optional file beside the manifest with per-species fields to merge into the game's
+        /// battle sprite index, so the mod works on any bake of the same game instead of one exact file.</summary>
+        public string IndexPatch;
+        /// <summary>Downloads its art at install time instead of carrying it (Moving Battlers).</summary>
+        public bool Download;
+
+        public string ReadText(string fileName)
+        {
+            if (BuiltIn)
+            {
+                using (Stream s = Assembly.GetExecutingAssembly().GetManifestResourceStream(Embedded + fileName))
+                {
+                    if (s == null) throw new FileNotFoundException("Missing built-in " + Embedded + fileName);
+                    using (StreamReader r = new StreamReader(s, Encoding.UTF8)) return r.ReadToEnd();
+                }
+            }
+            return File.ReadAllText(Path.Combine(Dir, fileName), Encoding.UTF8);
+        }
         public List<string> Files = new List<string>();
         public string[] Zips;
         /// <summary>Resource prefix ("mods/hd-items/") when the package is built into the exe.</summary>
@@ -955,6 +1094,7 @@ namespace MonMMOPatcher
         {
             get
             {
+                if (Download) return MovingBattlers.Name;
                 if (IsHdItems) return "HD Items";
                 if (BackupDir.IndexOf("shiny", StringComparison.OrdinalIgnoreCase) >= 0) return "Better Shiny + aura";
                 return ModName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
@@ -966,6 +1106,7 @@ namespace MonMMOPatcher
         {
             get
             {
+                if (Download) return "Animated battle sprites for every Pok\u00e9mon, downloaded from PokeAPI on GitHub while installing (110-180 MB).";
                 string what = IsHdItems ? Files.Count + " high resolution item icons"
                     : BackupDir.IndexOf("shiny", StringComparison.OrdinalIgnoreCase) >= 0 ? Files.Count + " shiny sprites with aura, battle and overworld"
                     : Files.Count + " files";
@@ -1003,6 +1144,9 @@ namespace MonMMOPatcher
             p.ModName = m.ContainsKey("mod") ? Convert.ToString(m["mod"]) : Path.GetFileName(manifestPath);
             p.BackupDir = Convert.ToString(m["backupDir"]);
             p.IndexSha = m.ContainsKey("indexBaseSha256") ? Convert.ToString(m["indexBaseSha256"]) : null;
+            p.IndexPatch = m.ContainsKey("indexPatch") ? Convert.ToString(m["indexPatch"]) : null;
+            if (p.IndexPatch != null && (p.IndexPatch.Contains("/") || p.IndexPatch.Contains("\\") || p.IndexPatch.Contains("..")))
+                throw new InvalidDataException("Bad indexPatch in " + manifestPath);
             foreach (object f in (IEnumerable)m["files"]) p.Files.Add(Convert.ToString(f));
             if (string.IsNullOrEmpty(p.BackupDir) || p.BackupDir.Contains("..") || Path.IsPathRooted(p.BackupDir))
                 throw new InvalidDataException("Bad backupDir in " + manifestPath);
@@ -1057,6 +1201,7 @@ namespace MonMMOPatcher
                         }
                         catch (Exception ex) { if (warn != null) warn("Skipped built-in " + res + ": " + ex.Message); }
                     }
+                    if (!byBackup.ContainsKey(MovingBattlers.BackupDir)) byBackup[MovingBattlers.BackupDir] = MovingBattlers.Package();
                     continue;
                 }
                 if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
@@ -1122,7 +1267,7 @@ namespace MonMMOPatcher
             }
         }
 
-        private static List<string> ReadAdded(string bak)
+        internal static List<string> ReadAdded(string bak)
         {
             string f = Path.Combine(bak, "added.txt");
             return File.Exists(f) ? File.ReadAllLines(f).Where(l => l.Length > 0).ToList() : new List<string>();
@@ -1164,13 +1309,20 @@ namespace MonMMOPatcher
 
         public static void Install(string gameRoot, ModPackage p, Action<string> log, Action<int> progress)
         {
+            if (p.Download) { MovingBattlers.Install(gameRoot, log, progress); return; }
             string baked = Baked(gameRoot);
             string bak = Path.Combine(gameRoot, p.BackupDir);
             string index = Path.Combine(baked, "ui", "battle", "species", "index.json");
             if (!File.Exists(index)) throw new InvalidOperationException("MonMMO game data not found at " + baked);
 
             bool mergeBattleIndex = false;
-            if (!string.IsNullOrEmpty(p.IndexSha))
+            const string IndexRel = "ui/battle/species/index.json";
+            string mergedIndex = null;
+            if (p.IndexPatch != null)
+            {
+                mergedIndex = MergeIndex(p, File.ReadAllText(index, Encoding.UTF8), log);
+            }
+            else if (!string.IsNullOrEmpty(p.IndexSha))
             {
                 string indexBak = Path.Combine(bak, "ui", "battle", "species", "index.json");
                 bool already = File.Exists(indexBak) && Sha256(indexBak) == p.IndexSha;
@@ -1207,6 +1359,7 @@ namespace MonMMOPatcher
                     if (i % 50 == 0) progress(i * 100 / p.Files.Count);
                     if (protectedFiles.Contains(rel)) continue;
                     ZipArchiveEntry entry;
+                    if (mergedIndex != null && string.Equals(rel, IndexRel, StringComparison.OrdinalIgnoreCase)) continue;
                     if (!entries.TryGetValue(rel, out entry)) continue;
                     if (rel.Contains("..")) continue;
                     string dst = Path.Combine(baked, Rel(rel));
@@ -1249,6 +1402,18 @@ namespace MonMMOPatcher
             {
                 foreach (ZipArchive za in zips) za.Dispose();
                 File.WriteAllLines(Path.Combine(bak, "added.txt"), added.ToArray());
+            }
+            if (mergedIndex != null)
+            {
+                string b = Path.Combine(bak, Rel(IndexRel));
+                if (!File.Exists(b))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(b));
+                    File.Copy(index, b);
+                    backedUp++;
+                }
+                File.WriteAllText(index, mergedIndex, new UTF8Encoding(false));
+                n++;
             }
             progress(100);
             log(p.DisplayName + ": installed " + n + " files, " + backedUp + " originals backed up to " + p.BackupDir + ".");
@@ -1294,7 +1459,70 @@ namespace MonMMOPatcher
             File.WriteAllText(dstPath, js.Serialize(liveRoot), Encoding.UTF8);
         }
 
+        /// <summary>
+        /// Adds the package's per-species fields (shinyAnim, backShinyAnim, and one-cell idle strips the
+        /// client needs before it plays a shiny strip) to the game's current sprite index. Fields listed in
+        /// the patch's "ifMissing" are only added where the record has none, so another mod's animation
+        /// (or this mod's own earlier install) is kept. Works the same on a fresh bake, a re-bake, a
+        /// re-install and an upgrade. If too few species match, this is a different game version and
+        /// nothing is changed.
+        /// </summary>
+        private static string MergeIndex(ModPackage p, string currentJson, Action<string> log)
+        {
+            JavaScriptSerializer js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue, RecursionLimit = 512 };
+            Dictionary<string, object> cur = js.Deserialize<Dictionary<string, object>>(currentJson);
+            Dictionary<string, object> patch = js.Deserialize<Dictionary<string, object>>(p.ReadText(p.IndexPatch));
+            HashSet<string> ifMissing = new HashSet<string>(StringComparer.Ordinal);
+            object im;
+            if (patch.TryGetValue("ifMissing", out im) && im is IEnumerable)
+                foreach (object f in (IEnumerable)im) ifMissing.Add(Convert.ToString(f));
+            int total = 0, applied = 0;
+            foreach (string table in new[] { "sprites", "femaleSprites" })
+            {
+                object po;
+                if (!patch.TryGetValue(table, out po)) continue;
+                Dictionary<string, object> ptable = po as Dictionary<string, object>;
+                if (ptable == null) continue;
+                total += ptable.Count;
+                object co;
+                Dictionary<string, object> ctable = cur.TryGetValue(table, out co) ? co as Dictionary<string, object> : null;
+                if (ctable == null) continue;
+                foreach (KeyValuePair<string, object> kv in ptable)
+                {
+                    object ro;
+                    Dictionary<string, object> rec = ctable.TryGetValue(kv.Key, out ro) ? ro as Dictionary<string, object> : null;
+                    Dictionary<string, object> fields = kv.Value as Dictionary<string, object>;
+                    if (rec == null || fields == null) continue;
+                    // first patch format: the value is the shinyAnim record itself
+                    if (fields.ContainsKey("file")) fields = new Dictionary<string, object> { { "shinyAnim", kv.Value } };
+                    foreach (KeyValuePair<string, object> f in fields)
+                    {
+                        if (ifMissing.Contains(f.Key) && rec.ContainsKey(f.Key) && rec[f.Key] != null) continue;
+                        rec[f.Key] = f.Value;
+                    }
+                    applied++;
+                }
+            }
+            if (total == 0 || applied * 10 < total * 9)
+            {
+                throw new InvalidOperationException(p.DisplayName + ": only " + applied + " of " + total + " species in this game's sprite index match the mod, " +
+                    "so this looks like a different game version. Nothing was changed. Convert the .mod again for this version.");
+            }
+            object marker;
+            if (patch.TryGetValue("shinyAuraMod", out marker) && marker != null) cur["shinyAuraMod"] = marker;
+            log(p.DisplayName + ": added shiny animations to " + applied + " of " + total + " species in the game's sprite index.");
+            return js.Serialize(cur);
+        }
+
         public static void Uninstall(string gameRoot, ModPackage p, Action<string> log)
+        {
+            if (p.Download) { MovingBattlers.Uninstall(gameRoot, log); return; }
+            UninstallPackage(gameRoot, p, log);
+            // a restored index may predate Moving Battlers: put its animations back in
+            MovingBattlers.ReapplyIfInstalled(gameRoot, log);
+        }
+
+        private static void UninstallPackage(string gameRoot, ModPackage p, Action<string> log)
         {
             if (IsLegacy(gameRoot, p)) AdoptLegacyHd(gameRoot, p, log);
             string baked = Baked(gameRoot);
@@ -2039,10 +2267,39 @@ namespace MonMMOPatcher
 
         // ---------------- entry
 
+        /// <summary>The launcher's Mods page (through the Dark Glass Updater) lists and switches mods with this.</summary>
+        private static int ModsCli(string appDir, string mode, string id, string state)
+        {
+            Console.SetOut(new StreamWriter(Console.OpenStandardOutput(), new UTF8Encoding(false)) { AutoFlush = true });
+            string root = Client.GameRoot(appDir);
+            List<ModPackage> all = Mods.Scan(Mods.DefaultRoots(), null);
+            if (mode == "--mods-json")
+            {
+                var list = all.Select(p => new Dictionary<string, object>
+                {
+                    { "id", p.BackupDir }, { "name", p.DisplayName }, { "summary", p.Summary },
+                    { "installed", Mods.IsInstalled(root, p) }, { "download", p.Download }
+                }).ToList();
+                Console.Out.Write(new JavaScriptSerializer().Serialize(list));
+                Console.Out.Flush();
+                return 0;
+            }
+            ModPackage pkg = all.FirstOrDefault(p => string.Equals(p.BackupDir, id, StringComparison.OrdinalIgnoreCase));
+            if (pkg == null) { Console.Error.WriteLine("No mod " + id); return 1; }
+            if (Client.IsRunning()) { Console.Error.WriteLine("Close MonMMO first."); return 2; }
+            try
+            {
+                if (state == "on") Mods.Install(root, pkg, Console.WriteLine, pct => Console.WriteLine("progress " + pct));
+                else Mods.Uninstall(root, pkg, Console.WriteLine);
+                return 0;
+            }
+            catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
+        }
+
         [STAThread]
         public static int Main(string[] args)
         {
-            string mode = null, dirArg = null, shotPage = null, shotOut = null, modDir = null;
+            string mode = null, dirArg = null, shotPage = null, shotOut = null, modDir = null, modId = null, modState = null;
             bool shotRestore = false;
             for (int i = 0; i < args.Length; i++)
             {
@@ -2053,6 +2310,8 @@ namespace MonMMOPatcher
                 else if (args[i] == "--shot-restore") shotRestore = true;
                 else if ((args[i] == "--mod-install" || args[i] == "--mod-uninstall") && i + 1 < args.Length) { mode = args[i]; modDir = args[++i]; }
                 else if (args[i] == "--launcher-install" || args[i] == "--launcher-remove") mode = args[i];
+                else if (args[i] == "--mods-json") mode = args[i];
+                else if (args[i] == "--mod-set" && i + 2 < args.Length) { mode = args[i]; modId = args[++i]; modState = args[++i]; }
             }
 
             if (mode == "--launcher-install") { Launcher.Install(false, Console.WriteLine); return 0; }
@@ -2067,9 +2326,14 @@ namespace MonMMOPatcher
                     Console.Error.WriteLine("MonMMO.cfg not found in: " + (target ?? "<none>"));
                     return 1;
                 }
+                if (mode == "--mods-json" || mode == "--mod-set") return ModsCli(appDir, mode, modId, modState);
                 if (modDir != null)
                 {
+                    string only = null;   // "<built in>:Moving Battlers" picks one by name
+                    if (modDir.StartsWith(Mods.BuiltInRoot + ":", StringComparison.Ordinal)) { only = modDir.Substring(Mods.BuiltInRoot.Length + 1); modDir = Mods.BuiltInRoot; }
                     List<ModPackage> found = Mods.Scan(new[] { modDir }, Console.Error.WriteLine);
+                    if (only != null) found = found.Where(f => string.Equals(f.DisplayName, only, StringComparison.OrdinalIgnoreCase)).ToList();
+                    if (mode == "--mod-uninstall") found.Reverse();
                     if (found.Count == 0) { Console.Error.WriteLine("No mod package (*-manifest.json + .zip) in " + modDir); return 1; }
                     int errors = 0;
                     foreach (ModPackage p in found)

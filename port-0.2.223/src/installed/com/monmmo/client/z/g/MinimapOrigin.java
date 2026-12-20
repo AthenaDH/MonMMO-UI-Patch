@@ -9,8 +9,8 @@ import java.util.Map;
 
 /**
  * 0.2.223 reports tile positions in surface (world) coordinates on most maps, while the
- * minimap images and markers are map-local. Works out per map which space the player's
- * position is in and shifts it, and every live marker, back to map-local tiles.
+ * minimap images and markers are map-local. Works out, from the current position, which
+ * space the player's position is in and shifts it, and every live marker, back to map-local tiles.
  */
 public final class MinimapOrigin {
     private static final Map<String, int[]> META = new HashMap<String, int[]>();
@@ -19,12 +19,20 @@ public final class MinimapOrigin {
     private static boolean decided;
     private static int ox;
     private static int oy;
+    private static long lastLog;
+    private static int logged;
+    private static boolean undecidedLogged;
 
     private MinimapOrigin() {
     }
 
     public static int x(dc.b r) {
         resolve(r);
+        long now = System.currentTimeMillis();
+        if (now - lastLog > 5000L) {
+            lastLog = now;
+            log("pos " + key + " raw=" + r.f() + "," + r.g() + " ready=" + r.h() + " decided=" + decided + " origin=" + ox + "," + oy + " local=" + (r.f() - ox) + "," + (r.g() - oy));
+        }
         return r.f() - ox;
     }
 
@@ -41,21 +49,33 @@ public final class MinimapOrigin {
         return y - oy;
     }
 
+    /**
+     * Picks map-local or surface space from the current position, every frame. The space is
+     * not locked in on the first frame of a map: right after a warp the client can still
+     * report the position from the map just left (e.g. a Pokemon Center's local tiles while
+     * the town already reports surface tiles), and locking in that guess froze the minimap
+     * on one corner for the whole visit. A position that fits only one space switches to it;
+     * one that fits both or neither keeps the last choice for this map.
+     */
     private static void resolve(dc.b r) {
         String k = r.c() + "/" + r.d() + "/" + r.e();
         if (!k.equals(key)) {
             key = k;
             decided = false;
+            undecidedLogged = false;
             ox = 0;
             oy = 0;
         }
-        if (decided || !r.h()) {
+        if (!r.h()) {
             return;
         }
         load();
         int[] m = META.get(k);
         if (m == null) {
-            decided = true;
+            if (!decided) {
+                decided = true;
+                log("no map data for " + k + " raw=" + r.f() + "," + r.g());
+            }
             return;
         }
         int x = r.f();
@@ -64,12 +84,38 @@ public final class MinimapOrigin {
         int lx = x - m[2];
         int ly = y - m[3];
         boolean world = (m[2] != 0 || m[3] != 0) && lx >= 0 && lx < m[0] && ly >= 0 && ly < m[1];
+        int nx = ox;
+        int ny = oy;
         if (world && !local) {
-            ox = m[2];
-            oy = m[3] + 1; // 0.2.223 world y sits one tile below the map image row
-            decided = true;
+            nx = m[2];
+            ny = m[3] + 1; // 0.2.223 world y sits one tile below the map image row
         } else if (local && !world) {
-            decided = true;
+            nx = 0;
+            ny = 0;
+        } else {
+            if (!decided && !undecidedLogged) {
+                undecidedLogged = true;
+                log("resolve " + k + " raw=" + x + "," + y + " size=" + m[0] + "x" + m[1] + " meta=" + m[2] + "," + m[3] + " local=" + local + " world=" + world + " (undecided)");
+            }
+            return;
+        }
+        if (!decided || nx != ox || ny != oy) {
+            log("resolve " + k + " raw=" + x + "," + y + " size=" + m[0] + "x" + m[1] + " meta=" + m[2] + "," + m[3] + " local=" + local + " world=" + world + " -> origin " + nx + "," + ny + (decided ? " (switched)" : ""));
+        }
+        ox = nx;
+        oy = ny;
+        decided = true;
+    }
+
+    /** Writes to %TEMP%\\darkglass-minimap.log so a wrong marker can be traced to its numbers. */
+    private static void log(String s) {
+        if (!Boolean.getBoolean("darkglass.minimapLog") || logged > 4000) {
+            return;
+        }
+        ++logged;
+        try (java.io.FileWriter w = new java.io.FileWriter(new java.io.File(System.getProperty("java.io.tmpdir"), "darkglass-minimap.log"), true)) {
+            w.write(java.time.LocalTime.now().withNano(0) + " " + s + System.lineSeparator());
+        } catch (Throwable ignored) {
         }
     }
 
