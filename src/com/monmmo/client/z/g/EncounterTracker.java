@@ -578,7 +578,7 @@ public final class EncounterTracker {
 
         drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "NPC Dialogue (Skip)", dlgOn, smallScale, pointerX, pointerY, ACT_TEXT_DIALOGUE);
         curTop -= rowH + gap;
-        drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "Battle Text (Instant)", batOn, smallScale, pointerX, pointerY, ACT_TEXT_BATTLE);
+        drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "Battle (No Animations)", batOn, smallScale, pointerX, pointerY, ACT_TEXT_BATTLE);
         curTop -= rowH + gap;
         drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "Auto Talk (Auto-Yes)", autoOn, smallScale, pointerX, pointerY, ACT_TEXT_AUTOTALK);
         curTop -= rowH + gap;

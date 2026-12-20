@@ -162,6 +162,17 @@ public final class MergeStock {
                     builder.transformMethod(mm, (mb, me) -> {
                         if (me instanceof CodeModel cm) {
                             mb.transformCode(cm, (cb, ce) -> {
+                                if (internalName.equals("com/monmmo/client/z/g/HudLayout")
+                                        && ce instanceof ReturnInstruction
+                                        && (mm.methodName().stringValue().equals("isInstantBattleText")
+                                            || mm.methodName().stringValue().equals("saveInstantStrings"))) {
+                                    cb.getstatic(ClassDesc.ofInternalName("com/monmmo/client/z/b/ar"), "a",
+                                            ClassDesc.ofInternalName("com/monmmo/client/z/b/ar"));
+                                    cb.getstatic(ClassDesc.ofInternalName("com/monmmo/client/z/g/HudLayout"),
+                                            "instantBattleTextEnabled", ConstantDescs.CD_boolean);
+                                    cb.invokevirtual(ClassDesc.ofInternalName("com/monmmo/client/z/b/ar"),
+                                            "a", MethodTypeDesc.of(ConstantDescs.CD_void, ConstantDescs.CD_boolean));
+                                }
                                 if (ce instanceof ConstantInstruction.LoadConstantInstruction lci
                                         && lci.constantValue() instanceof String s) {
                                     String rep = null;
