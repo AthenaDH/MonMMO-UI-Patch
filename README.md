@@ -1,3 +1,15 @@
+# ⚠️ This Project is Discontinued
+
+**This will be the final update for the patch.**
+
+I originally started working on this just for myself because I wasn't a fan of the default, so it's been awesome seeing so many of you use it. Unfortunately, every new game update breaks it, and it takes a lot of time and effort to get everything working again.
+
+If anyone wants to pick it up, tweak the code, or use it for their own projects, feel free—it's all yours.
+
+Huge thanks to Team MonMMO for letting me experiment with the client and for all the support. Maybe one day they'll integrate it into the game officially :P
+
+---
+
 # MonMMO Dark Glass UI/UX Patch
 
 A non-destructive UI and quality-of-life patch for **MonMMO**, built around a **Dark Glass** theme: HD minimap with an Encounters drawer, Link Party trainer bar, Encounter Tracker, Dark Glass battle screens, PC search, instant-text options and a patcher, launcher and updater that install and update it in a few clicks.
