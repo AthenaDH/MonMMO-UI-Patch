@@ -22,12 +22,14 @@ import com.monmmo.client.a.d;
 import com.monmmo.client.a.h;
 import com.monmmo.client.a.i;
 import com.monmmo.client.z.bs;
+import com.monmmo.client.z.g.dj;
 import com.monmmo.client.z.l;
 import com.monmmo.client.z.m;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import kotlin.NoWhenBranchMatchedException;
 import kotlin.Pair;
 import kotlin.TuplesKt;
@@ -42,6 +44,20 @@ import kotlin.text.StringsKt;
 
 public final class c {
     public static final c a = new c();
+    private static final Color DG_ACCENT = new Color(0.365f, 0.208f, 0.745f, 1.0f);
+    private static final Color DG_ACCENT_FILL = new Color(0.365f, 0.208f, 0.745f, 0.96f);
+    private static final Color DG_ACCENT_BRIGHT = new Color(0.741f, 0.604f, 1.0f, 1.0f);
+    private static final Color DG_ACCENT_SOFT = new Color(0.365f, 0.208f, 0.745f, 0.24f);
+    private static final Color DG_ACCENT_TAB = new Color(0.365f, 0.208f, 0.745f, 0.42f);
+    private static final Color DG_ACCENT_DIM = new Color(0.741f, 0.604f, 1.0f, 0.32f);
+    private static final Color DG_CARD = new Color(0.085f, 0.11f, 0.2f, 0.9f);
+    private static final Color DG_CARD_LOCKED = new Color(0.055f, 0.07f, 0.13f, 0.86f);
+    private static final Color DG_BORDER = new Color(0.26f, 0.31f, 0.48f, 0.85f);
+    private static final Color DG_LOCKED_BORDER = new Color(0.20f, 0.25f, 0.39f, 0.72f);
+    private static final Color DG_TEXT = new Color(0.95f, 0.96f, 1.0f, 1.0f);
+    private static final Color DG_MUTED = new Color(0.57f, 0.64f, 0.78f, 1.0f);
+    private static final Color DG_LOCKED_TEXT = new Color(0.50f, 0.56f, 0.70f, 1.0f);
+    private static final Color DG_TRACK = new Color(0.15f, 0.19f, 0.31f, 0.9f);
 
     private c() {
     }
@@ -112,12 +128,12 @@ public final class c {
         com.monmmo.client.z.l.a object = new com.monmmo.client.z.l.a(a2.a(), a2.b(), a2.c(), Math.max(24.0f, f2));
         float f5 = f3 - 2.0f;
         float f6 = RangesKt.coerceAtLeast((float)(f5 - object.e() - 2.0f), (float)0.0f);
-        float f7 = Math.min(f2 + 34.0f, f6);
-        float f8 = Math.min(a2.d() >= 240.0f ? 88.0f : 60.0f, RangesKt.coerceAtLeast((float)(f6 - f7 - 6.0f), (float)0.0f));
+        float f7 = Math.min(f2 + 48.0f, f6);
+        float f8 = Math.min(a2.d() >= 240.0f ? 112.0f : 78.0f, RangesKt.coerceAtLeast((float)(f6 - f7 - 6.0f), (float)0.0f));
         com.monmmo.client.z.l.a a4 = a3 = f8 >= 24.0f ? new com.monmmo.client.z.l.a(a2.a() + 2.0f, object.e() + 2.0f, a2.c() - 4.0f, f8) : null;
         float f9 = f6 - (a4 != null ? a4.d() + 4.0f : 0.0f);
         float f10 = a2.c() / (float)4;
-        float f11 = RangesKt.coerceAtLeast((float)((float)Math.floor(f10 / 16.0f) * 16.0f), (float)16.0f);
+        float f11 = Math.max(16.0f, f10 - 10.0f);
         int n8 = Math.max(1, (int)(f9 / f7));
         ArrayList arrayList = new ArrayList();
         for (n4 = 0; n4 < n2 && (n3 = n4 / 4) < n8; ++n4) {
@@ -148,10 +164,14 @@ public final class c {
             b b3 = (b)((Object)pair.component1());
             com.monmmo.client.z.l.a a2 = (com.monmmo.client.z.l.a)pair.component2();
             boolean bl2 = b3 == b2;
-            l2.a(bl2 ? bs2.f() : bs2.e(), bl2 ? bs2.i() : bs2.b(), a2.a() + 2.0f, a2.b() + 1.0f, Math.max(a2.c() - 4.0f, 1.0f), Math.max(a2.d() - 2.0f, 1.0f), 7.0f, bl2 ? 1.25f : 1.0f);
+            l2.a(bl2 ? DG_ACCENT_TAB : DG_CARD, bl2 ? DG_ACCENT_BRIGHT : DG_BORDER, a2.a() + 1.0f, a2.b() + 1.0f, Math.max(a2.c() - 2.0f, 1.0f), Math.max(a2.d() - 2.0f, 1.0f), 5.0f, bl2 ? 1.3f : 0.9f);
             String string = b3 == b.b ? "JOURNAL" : b3.a();
             float f3 = Math.min(f2, (a2.c() - 6.0f) / RangesKt.coerceAtLeast((float)l2.a(string, 1.0f), (float)1.0f));
-            l2.c(bl2 ? bs2.g() : bs2.h(), string, a2.a() + a2.c() / 2.0f, a2.e() - 2.0f, f3);
+            l2.c(bl2 ? DG_ACCENT_BRIGHT : DG_MUTED, string, a2.a() + a2.c() / 2.0f, dj.a.a(l2, a2, f3), f3);
+            if (bl2) {
+                float uw = Math.max(40.0f, l2.a(string, f3) * 0.60f);
+                l2.a(DG_ACCENT_BRIGHT, a2.a() + (a2.c() - uw) * 0.5f, a2.b() + 1.5f, uw, 2.0f, 1.0f);
+            }
         }
     }
 
@@ -182,8 +202,14 @@ public final class c {
                     h h2 = (h)((Object)pair.component1());
                     a4 = (com.monmmo.client.z.l.a)pair.component2();
                     boolean bl2 = h2 == b2.a();
-                    l2.a(bl2 ? bs2.f() : bs2.e(), bl2 ? bs2.i() : bs2.b(), a4.a() + 2.0f, a4.b() + 1.0f, Math.max(a4.c() - 4.0f, 1.0f), Math.max(a4.d() - 2.0f, 1.0f), 6.0f, bl2 ? 1.2f : 1.0f);
-                    l2.c(bl2 ? bs2.g() : bs2.h(), h2.b(), a4.a() + a4.c() / 2.0f, a4.e() - 2.0f, f2);
+                    l2.a(bl2 ? DG_ACCENT_TAB : DG_CARD, bl2 ? DG_ACCENT_BRIGHT : DG_BORDER, a4.a() + 1.0f, a4.b() + 1.0f, Math.max(a4.c() - 2.0f, 1.0f), Math.max(a4.d() - 2.0f, 1.0f), 5.0f, bl2 ? 1.3f : 0.9f);
+                    String dgLabel = h2.b().toUpperCase(Locale.ROOT);
+                    float dgFont = Math.min(f2, (a4.c() - 8.0f) / RangesKt.coerceAtLeast(l2.a(dgLabel, 1.0f), 1.0f));
+                    l2.c(bl2 ? DG_ACCENT_BRIGHT : DG_MUTED, dgLabel, a4.a() + a4.c() / 2.0f, dj.a.a(l2, a4, dgFont), dgFont);
+                    if (bl2) {
+                        float uw = Math.max(36.0f, l2.a(dgLabel, dgFont) * 0.62f);
+                        l2.a(DG_ACCENT_BRIGHT, a4.a() + (a4.c() - uw) * 0.5f, a4.b() + 1.5f, uw, 2.0f, 1.0f);
+                    }
                 }
                 Iterator it5 = ((Iterable)a3.c()).iterator();
                 int n3 = 0;
@@ -359,46 +385,152 @@ public final class c {
     }
 
     private final void a(l l2, bs bs2, com.monmmo.client.z.l.a a2, d d2, boolean bl2, float f2, m m2) {
-        l2.a(bl2 ? bs2.f() : bs2.e(), bl2 ? bs2.i() : bs2.b(), a2.a() + 2.0f, a2.b() + 1.0f, Math.max(a2.c() - 4.0f, 1.0f), Math.max(a2.d() - 2.0f, 1.0f), 8.0f, bl2 ? 1.3f : 1.0f);
-        float f3 = f2 * 0.75f;
-        float f4 = l2.a(f3);
-        com.monmmo.client.z.l.a a3 = new com.monmmo.client.z.l.a(a2.a() + 6.0f, a2.b() + f4 + 4.0f, a2.c() - 12.0f, RangesKt.coerceAtLeast((float)(a2.d() - f4 - 8.0f), (float)1.0f));
-        com.monmmo.client.z.b.a(com.monmmo.client.z.b.a, l2, bs2, a3, d2.f(), d2.l(), m2, 0, 64, null);
-        l2.c(d2.g() ? bs2.g() : bs2.h(), l2.a(d2.b(), a2.c() - 8.0f, f3), a2.a() + a2.c() / 2.0f, a2.b() + f4 + 1.0f, f3);
-        l2.a(d2.g() ? this.a(bs2, d2.e()) : bs2.v(), a2.a() + 5.0f, a2.e() - 8.0f, 5.0f, 5.0f, 2.5f);
-        Integer n2 = d2.k();
-        if (!d2.g() && n2 != null && n2 > 0) {
-            Long l3 = d2.j();
-            float f5 = RangesKt.coerceIn((float)((float)(l3 != null ? l3 : 0L) / (float)n2.intValue()), (float)0.0f, (float)1.0f);
-            float barW = (a2.c() - 10.0f) * f5;
-            if (barW > 0.5f) {
-                l2.a(this.a(bs2, d2.e()), a2.a() + 5.0f, a2.b() + 3.0f, barW, 2.5f, 1.25f);
+        boolean unlocked = d2.g();
+        com.monmmo.client.z.l.a card = new com.monmmo.client.z.l.a(a2.a() + 2.0f, a2.b() + 1.0f, Math.max(a2.c() - 4.0f, 1.0f), Math.max(a2.d() - 3.0f, 1.0f));
+        float titleFont = f2 * 0.90f;
+        float titleH = l2.a(titleFont);
+        if (unlocked && bl2) {
+            l2.a(DG_ACCENT_SOFT, card.a() - 3.0f, card.b() - 3.0f, card.c() + 6.0f, card.d() + 6.0f, 10.0f);
+        }
+        l2.a(unlocked ? (bl2 ? new com.badlogic.gdx.graphics.Color(0.115f, 0.125f, 0.255f, 0.98f) : DG_CARD) : DG_CARD_LOCKED,
+                unlocked ? (bl2 ? DG_ACCENT_BRIGHT : DG_BORDER) : DG_LOCKED_BORDER,
+                card.a(), card.b(), card.c(), card.d(), 7.0f, unlocked && bl2 ? 1.8f : 0.9f);
+        float badge = 9.0f;
+        com.monmmo.client.z.l.a iconArea = new com.monmmo.client.z.l.a(card.a() + 8.0f, card.b() + titleH + 7.0f, Math.max(card.c() - 16.0f, 1.0f), RangesKt.coerceAtLeast(card.d() - titleH - 14.0f, 1.0f));
+        if (unlocked) {
+            com.monmmo.client.z.b.a(com.monmmo.client.z.b.a, l2, bs2, iconArea, d2.f(), d2.l(), m2, 0, 64, null);
+            dgStar(l2, card.a() + 10.0f, card.e() - 10.0f, 9.0f, DG_ACCENT_BRIGHT);
+        } else {
+            dgLock(l2, iconArea.a() + iconArea.c() * 0.5f, iconArea.b() + iconArea.d() * 0.54f, Math.min(26.0f, iconArea.d() * 0.46f), DG_LOCKED_TEXT);
+            dgLock(l2, card.a() + 8.5f, card.e() - 9.0f, 8.0f, DG_LOCKED_TEXT);
+        }
+        l2.c(unlocked ? (bl2 ? Color.WHITE : DG_TEXT) : DG_LOCKED_TEXT, l2.a(d2.b(), card.c() - 8.0f, titleFont), card.a() + card.c() * 0.5f, card.b() + titleH + 1.0f, titleFont);
+        Integer goal = d2.k();
+        if (goal != null && goal > 0) {
+            Long current = d2.j();
+            float ratio = RangesKt.coerceIn((float)(current != null ? current.longValue() : 0L) / (float)goal.intValue(), 0.0f, 1.0f);
+            float barX = card.a() + 6.0f;
+            float barY = card.b() + 2.0f;
+            float barW = card.c() - 12.0f;
+            l2.a(DG_TRACK, barX, barY, barW, 3.0f, 1.5f);
+            if (ratio > 0.001f) {
+                l2.a(unlocked ? DG_ACCENT_BRIGHT : DG_ACCENT_DIM, barX, barY, barW * ratio, 3.0f, 1.5f);
+            }
+            if (!(unlocked && bl2)) {
+                String pct = Math.round(ratio * 100.0f) + "%";
+                float pf = f2 * 0.50f;
+                l2.b(unlocked ? DG_ACCENT_BRIGHT : DG_MUTED, pct, card.f() - 8.0f, card.e() - l2.a(pf) * 0.5f - 4.0f, pf);
+            }
+        }
+        if (unlocked && bl2) {
+            String sel = "SELECTED";
+            float sf = f2 * 0.54f;
+            float sw = l2.a(sel, sf) + 10.0f;
+            float sh = l2.a(sf) + 3.0f;
+            com.monmmo.client.z.l.a sr = new com.monmmo.client.z.l.a(card.f() - sw - 4.0f, card.e() - sh - 3.0f, sw, sh);
+            l2.a(DG_ACCENT_FILL, DG_ACCENT_BRIGHT, sr.a(), sr.b(), sr.c(), sr.d(), sr.d() * 0.35f, 1.0f);
+            l2.c(Color.WHITE, sel, sr.a() + sr.c() * 0.5f, dj.a.a(l2, sr, sf), sf);
+        }
+    }
+
+    private final void a(l var1_1, bs var2_2, com.monmmo.client.z.l.a var3_3, d var4_4, float var5_5, m var6_6, int var7_7, boolean var8_8) {
+        boolean unlocked = var4_4.g();
+        float pad = 12.0f * var5_5;
+        if (unlocked) {
+            var1_1.a(DG_ACCENT_SOFT, var3_3.a() - 3.0f, var3_3.b() - 3.0f, var3_3.c() + 6.0f, var3_3.d() + 6.0f, 11.0f);
+        }
+        var1_1.a(unlocked ? new Color(0.08f, 0.10f, 0.21f, 0.96f) : new Color(0.055f, 0.07f, 0.13f, 0.94f),
+                unlocked ? DG_ACCENT_BRIGHT : DG_LOCKED_BORDER,
+                var3_3.a(), var3_3.b(), var3_3.c(), var3_3.d(), 9.0f, unlocked ? 1.4f : 0.95f);
+        float artH = Math.min(var3_3.d() - pad * 2.0f, 78.0f * var5_5);
+        com.monmmo.client.z.l.a art = new com.monmmo.client.z.l.a(var3_3.a() + pad, var3_3.b() + (var3_3.d() - artH) * 0.5f, artH, artH);
+        var1_1.a(unlocked ? new Color(0.18f, 0.13f, 0.30f, 0.94f) : DG_CARD_LOCKED, unlocked ? DG_ACCENT_BRIGHT : DG_LOCKED_BORDER, art.a(), art.b(), art.c(), art.d(), 8.0f, unlocked ? 1.35f : 0.9f);
+        if (unlocked) {
+            com.monmmo.client.z.l.a inner = new com.monmmo.client.z.l.a(art.a() + 3.0f, art.b() + 3.0f, Math.max(art.c() - 6.0f, 1.0f), Math.max(art.d() - 6.0f, 1.0f));
+            com.monmmo.client.z.b.a(com.monmmo.client.z.b.a, var1_1, var2_2, inner, var4_4.f(), var4_4.l(), var6_6, 0, 64, null);
+        } else {
+            dgLock(var1_1, art.a() + art.c() * 0.5f, art.b() + art.d() * 0.5f, art.c() * 0.32f, DG_LOCKED_TEXT);
+        }
+        float textX = art.f() + 15.0f * var5_5;
+        float top = var3_3.e() - 6.0f * var5_5;
+        float rightW = Math.min(210.0f * var5_5, var3_3.c() * 0.30f);
+        float textW = Math.max(60.0f, var3_3.f() - textX - rightW - 18.0f * var5_5);
+        String tier = var4_4.e().a().toUpperCase(Locale.ROOT);
+        String category = var4_4.d() == null ? "" : var4_4.d().toUpperCase(Locale.ROOT);
+        float smallFont = Math.max(0.62f, var5_5 * 0.70f);
+        String small = tier + (category.length() == 0 ? "" : "  /  " + category);
+        float smallH = var1_1.a(smallFont);
+        com.monmmo.client.z.l.a smallRect = new com.monmmo.client.z.l.a(textX, top - smallH, textW, smallH);
+        var1_1.a(unlocked ? DG_ACCENT_BRIGHT : DG_MUTED, var1_1.a(small, textW, smallFont), textX, dj.a.a(var1_1, smallRect, smallFont), smallFont);
+        top -= smallH + 1.0f * var5_5;
+        float titleFont = Math.max(1.00f, var5_5 * 1.62f);
+        float titleH = var1_1.a(titleFont);
+        com.monmmo.client.z.l.a titleRect = new com.monmmo.client.z.l.a(textX, top - titleH, textW, titleH);
+        var1_1.a(unlocked ? DG_TEXT : DG_LOCKED_TEXT, var1_1.a(var4_4.b(), textW, titleFont), textX, dj.a.a(var1_1, titleRect, titleFont), titleFont);
+        top -= titleH + 1.0f * var5_5;
+        String progress = com.monmmo.client.a.b.a.a(var4_4);
+        String sub;
+        if (unlocked) {
+            Object rawDate = var4_4.h();
+            String dateStr = rawDate != null ? StringsKt.take(rawDate.toString(), 10) : "";
+            String by = var4_4.i();
+            sub = "Unlocked " + dateStr + (by != null && by.length() > 0 ? " by " + by : "");
+        } else {
+            sub = progress != null ? "Progress " + progress : "Locked";
+        }
+        float subFont = Math.max(0.62f, var5_5 * 0.86f);
+        float subH = var1_1.a(subFont);
+        com.monmmo.client.z.l.a subRect = new com.monmmo.client.z.l.a(textX, top - subH, textW, subH);
+        var1_1.a(unlocked ? DG_ACCENT_BRIGHT : DG_MUTED, var1_1.a(sub, textW, subFont), textX, dj.a.a(var1_1, subRect, subFont), subFont);
+        top -= subH + 1.0f * var5_5;
+        float bodyFont = Math.max(0.60f, var5_5 * 0.86f);
+        float descH = var1_1.a(bodyFont);
+        if (var4_4.c() != null && top - descH >= var3_3.b() + 2.0f) {
+            var1_1.a(unlocked ? DG_MUTED : DG_LOCKED_TEXT, var1_1.a(var4_4.c(), textW, bodyFont), textX, top - descH + 2.0f, bodyFont);
+        }
+        float statusFont = Math.max(0.62f, var5_5 * 0.82f);
+        String status = unlocked ? "UNLOCKED  /  100%" : (progress != null ? progress.toUpperCase(Locale.ROOT) : "LOCKED");
+        float statusW = Math.min(rightW - 4.0f, var1_1.a(status, statusFont) + 18.0f * var5_5);
+        float statusH = var1_1.a(statusFont) + 7.0f * var5_5;
+        com.monmmo.client.z.l.a statusRect = new com.monmmo.client.z.l.a(var3_3.f() - statusW - 12.0f * var5_5, var3_3.b() + var3_3.d() * 0.5f - statusH * 0.2f, statusW, statusH);
+        var1_1.a(unlocked ? DG_ACCENT_SOFT : DG_CARD_LOCKED, unlocked ? DG_ACCENT_BRIGHT : DG_LOCKED_BORDER, statusRect.a(), statusRect.b(), statusRect.c(), statusRect.d(), 5.0f, unlocked ? 1.2f : 0.8f);
+        var1_1.c(unlocked ? DG_ACCENT_BRIGHT : DG_MUTED, status, statusRect.a() + statusRect.c() * 0.5f, dj.a.a(var1_1, statusRect, statusFont), statusFont);
+        Integer goal = var4_4.k();
+        if (goal != null && goal > 0) {
+            Long current = var4_4.j();
+            float ratio = RangesKt.coerceIn((float)(current != null ? current.longValue() : 0L) / (float)goal.intValue(), 0.0f, 1.0f);
+            float barW = statusRect.c();
+            float barY = statusRect.b() - 6.0f * var5_5;
+            var1_1.a(DG_TRACK, statusRect.a(), barY, barW, 3.0f, 1.5f);
+            if (ratio > 0.001f) {
+                var1_1.a(unlocked ? DG_ACCENT_BRIGHT : DG_ACCENT_DIM, statusRect.a(), barY, barW * ratio, 3.0f, 1.5f);
             }
         }
     }
 
-    /*
-     * Unable to fully structure code
-     */
-    private final void a(l var1_1, bs var2_2, com.monmmo.client.z.l.a var3_3, d var4_4, float var5_5, m var6_6, int var7_7, boolean var8_8) {
-        String var9_18;
-        if (var4_4.g()) {
-            Object rawDate = var4_4.h();
-            String dateStr = rawDate != null ? StringsKt.take((String)rawDate.toString(), (int)10) : "";
-            String byRaw = var4_4.i();
-            String byStr = (byRaw != null && byRaw.length() > 0) ? (" by " + byRaw) : "";
-            var9_18 = "Unlocked " + dateStr + byStr;
-        } else {
-            String prog = com.monmmo.client.a.b.a.a(var4_4);
-            var9_18 = prog != null ? ("Progress " + prog) : "Locked";
-        }
-        Float v7 = null;
-        Integer v5 = var4_4.k();
-        if (v5 != null && v5.intValue() > 0) {
-            Long v6 = var4_4.j();
-            v7 = Float.valueOf((float)(v6 != null ? v6.longValue() : 0L) / (float)v5.intValue());
-        }
-        com.monmmo.client.z.b.a.a(var1_1, var2_2, var3_3, var4_4.b(), var4_4.c(), var4_4.e(), var4_4.d(), var9_18, var4_4.f(), var4_4.l(), var6_6, var7_7, var5_5, var8_8, v7);
+    private static void dgLock(l l2, float cx, float cy, float size, Color color) {
+        float w = size;
+        float bodyH = w * 0.68f;
+        float bodyY = cy - bodyH * 0.58f;
+        l2.a(color, cx - w * 0.5f, bodyY, w, bodyH, bodyH * 0.22f);
+        float hole = w * 0.20f;
+        l2.a(DG_CARD_LOCKED, cx - hole * 0.5f, bodyY + bodyH * 0.34f, hole, hole, hole * 0.5f);
+        l2.a(DG_CARD_LOCKED, cx - hole * 0.22f, bodyY + bodyH * 0.10f, hole * 0.44f, bodyH * 0.30f, hole * 0.18f);
+        float sw = w * 0.64f;
+        float sh = w * 0.46f;
+        float topY = bodyY + bodyH - w * 0.05f;
+        float bar = Math.max(1.4f, w * 0.13f);
+        l2.a(color, cx - sw * 0.5f, topY - sh * 0.22f, bar, sh * 0.55f, bar * 0.5f);
+        l2.a(color, cx + sw * 0.5f - bar, topY - sh * 0.22f, bar, sh * 0.55f, bar * 0.5f);
+        l2.a(color, cx - sw * 0.5f, topY + sh * 0.30f, sw, bar, bar * 0.5f);
+    }
+
+    private static void dgStar(l l2, float cx, float cy, float size, Color color) {
+        float t = Math.max(1.3f, size * 0.24f);
+        l2.a(color, cx - size * 0.5f, cy - t * 0.5f, size, t, t * 0.5f);
+        l2.a(color, cx - t * 0.5f, cy - size * 0.5f, t, size, t * 0.5f);
+        float d = size * 0.28f;
+        l2.a(color, cx - d * 0.5f, cy - d * 0.5f, d, d, d * 0.5f);
     }
 
     public static final class a {
@@ -639,4 +771,3 @@ public final class c {
         }
     }
 }
-

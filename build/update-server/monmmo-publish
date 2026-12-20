@@ -1,0 +1,38 @@
+#!/bin/sh
+# Publish a patch release from an upload folder into the web root.
+# Usage: monmmo-publish <patch-version e.g. 1.5.2> <client-version e.g. 0.2.223> <upload-dir>
+# The upload dir must hold MonMMO-Patcher.exe and may hold RELEASE_NOTES_v<ver>.md and other files.
+set -eu
+VER="${1:?patch version}"; CLIENT="${2:?client version}"; SRC="${3:?upload dir}"
+ROOT=/srv/monmmo-updates
+TAG="v$VER"
+DEST="$ROOT/releases/$TAG"
+[ -f "$SRC/MonMMO-Patcher.exe" ] || { echo "missing $SRC/MonMMO-Patcher.exe" >&2; exit 1; }
+[ -e "$DEST" ] && { echo "$DEST already exists; releases are immutable, pick a new version" >&2; exit 1; }
+
+TMP="$ROOT/releases/.$TAG.tmp"
+rm -rf "$TMP"; mkdir -p "$TMP"
+find "$SRC" -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' ! -name 'patch.json' -exec cp {} "$TMP/" \;
+
+cd "$TMP"
+sha256sum -- $(ls | sort) > SHA256SUMS.txt
+NOTES=$(ls RELEASE_NOTES*.md 2>/dev/null | head -1 || true)
+NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+python3 - "$VER" "$CLIENT" "$TAG" "$NOW" "$NOTES" <<'PY'
+import json, os, sys, hashlib
+ver, client, tag, now, notes = sys.argv[1:6]
+files = []
+for line in open("SHA256SUMS.txt"):
+    h, name = line.split(None, 1); name = name.strip().lstrip("*")
+    files.append({"name": name, "size": os.path.getsize(name), "sha256": h,
+                  "url": f"releases/{tag}/{name}"})
+doc = {"schema": 1, "tag": tag, "patch_version": ver, "client_version": client,
+       "published": now, "patcher": f"releases/{tag}/MonMMO-Patcher.exe",
+       "notes": f"releases/{tag}/{notes}" if notes else None,
+       "sha256sums": f"releases/{tag}/SHA256SUMS.txt", "files": files}
+json.dump(doc, open("patch.json", "w"), indent=2)
+PY
+cd /
+mv "$TMP" "$DEST"
+cp "$DEST/patch.json" "$ROOT/.latest.json.tmp" && mv "$ROOT/.latest.json.tmp" "$ROOT/latest.json"
+echo "Published $TAG"; cat "$DEST/SHA256SUMS.txt"

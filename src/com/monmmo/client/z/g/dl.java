@@ -95,7 +95,7 @@ implements cp {
         this.g = com.monmmo.client.z.c$b.a;
         this.i = CollectionsKt.emptyList();
         this.j = fh.c("trainer");
-        this.k = "Trainer";
+        this.k = "TRAINER";
         this.l = true;
         this.m = new aw();
         this.n = new cq();
@@ -325,25 +325,150 @@ implements cp {
         return false;
     }
 
-    private final void a(l l2, com.monmmo.client.z.l.a a2, dt dt2, db db2) {
-        Pair pair = bh.a.d(a2, l2.a(db2.H()) + db2.e());
-        com.monmmo.client.z.l.a a3 = (com.monmmo.client.z.l.a)pair.component1();
-        com.monmmo.client.z.l.a a4 = (com.monmmo.client.z.l.a)pair.component2();
-        Pair pair2 = bh.a.d(a4, db2.f() * (float)this.r());
-        com.monmmo.client.z.l.a a5 = (com.monmmo.client.z.l.a)pair2.component1();
-        com.monmmo.client.z.l.a a6 = (com.monmmo.client.z.l.a)pair2.component2();
-        List list = this.c();
-        ds ds2 = dr.a(dr.a, l2, dt2, this.m, a6, this.n, list.size(), db2, 0.0f, null, null, (arg_0, arg_1) -> dl.a(this, l2, list, db2, ((Number)arg_0).intValue(), (com.monmmo.client.z.l.a)arg_1), 896, null);
-        Object[] objectArray = new com.monmmo.client.z.l.a[]{a6, a5};
-        dt.a(dt2, l2, CollectionsKt.listOf((Object[])objectArray), null, 4, null);
-        this.a(l2, a5, db2);
-        float f2 = dj.a.a(l2, a3, db2.H());
-        String string = ds2.f() ? ds2.a() + 1 + "-" + (ds2.a() + ds2.d()) + " of " + ds2.c() : "";
-        float f3 = a3.c() - (((CharSequence)string).length() == 0 ? 0.0f : l2.a(string, db2.H()) + db2.e());
-        l2.a(this.e.h(), l2.a(this.n(), f3, db2.H()), a3.a(), f2, db2.H());
-        if (((CharSequence)string).length() > 0) {
-            l2.b(this.e.h(), string, a3.f(), f2, db2.H());
+    private final void a(l l2, com.monmmo.client.z.l.a area, dt dt2, db db2) {
+        float gap = Math.max(10.0f, db2.e());
+        float font = db2.H();
+        float pad = gap * 1.2f;
+        float topH = Math.min(area.d() * 0.43f, Math.max(150.0f, l2.a(font) * 11.0f));
+        float half = (area.c() - gap) / 2.0f;
+        com.monmmo.client.z.l.a profile = new com.monmmo.client.z.l.a(area.a(), area.e() - topH, half, topH);
+        com.monmmo.client.z.l.a records = new com.monmmo.client.z.l.a(profile.f() + gap, profile.b(), half, topH);
+        this.dgCard(l2, profile);
+        this.dgCard(l2, records);
+        float portrait = Math.min(topH * 0.34f, half * 0.25f);
+        com.monmmo.client.z.l.a avatar = new com.monmmo.client.z.l.a(profile.a() + pad, profile.e() - pad - portrait, portrait, portrait);
+        this.dgCard(l2, avatar);
+        TextureRegion art = this.dgPortrait();
+        if (art != null) {
+            float fit = Math.min((portrait - 8.0f) / art.getRegionWidth(), (portrait - 8.0f) / art.getRegionHeight());
+            l2.a(art, avatar.a() + (portrait - art.getRegionWidth() * fit) / 2.0f, avatar.b() + (portrait - art.getRegionHeight() * fit) / 2.0f, art.getRegionWidth() * fit, art.getRegionHeight() * fit);
         }
+        float nameX = avatar.f() + pad;
+        l2.a(this.e.g(), l2.a(this.b.a().toUpperCase(Locale.ROOT), profile.f() - nameX - pad, font * 1.15f), nameX, avatar.e() - l2.a(font) * 0.5f, font * 1.15f);
+        String gender = this.b.d() == 1 ? "Female \u2640" : "Male \u2642";
+        float genderW = l2.a(gender, font) + 12.0f;
+        l2.a(new Color(0.13f, 0.22f, 0.39f, 0.9f), new Color(0.28f, 0.39f, 0.60f, 0.9f), nameX, avatar.b() + 2.0f, genderW, l2.a(font) + 7.0f, 4.0f, 1.0f);
+        l2.a(new Color(0.62f, 0.74f, 0.98f, 1.0f), gender, nameX + 6.0f, avatar.b() + l2.a(font) + 4.0f, font);
+        List rows = this.c();
+        java.util.List<Integer> regions = new ArrayList<Integer>();
+        regions.add(this.b.c());
+        for (int region = 0; region < 5; region++) {
+            if (region == this.b.c()) continue;
+            if (this.b.h(region).contains(Boolean.TRUE)) regions.add(region);
+        }
+        int earned = 0;
+        int totalBadges = 0;
+        int totalRows = 0;
+        for (int region : regions) {
+            List regionFlags = this.b.h(region);
+            int visible = region == 4 ? Math.min(8, regionFlags.size()) : regionFlags.size();
+            totalBadges += visible;
+            totalRows += Math.max(1, (visible + 7) / 8);
+            for (int i = 0; i < visible; i++) if (Boolean.TRUE.equals(regionFlags.get(i))) earned++;
+        }
+        float rowH = (profile.d() - portrait - 2.5f * pad) / 3.0f;
+        for (int i = 0; i < 3; i++) {
+            c row = (c)rows.get(i + 1);
+            this.dgRecord(l2, profile, row.a(), row.b(), avatar.b() - pad - i * rowH, rowH, font, pad);
+        }
+        l2.a(this.e.h(), "RECORDS", records.a() + pad, records.e() - pad, font);
+        float recH = (records.d() - pad * 3.0f) / 4.0f;
+        String[] labels = {"Pokedex", "Badges Earned", "Level Cap", "Time Played"};
+        String[] values = {this.c.d() + " Seen  /  " + this.c.e() + " Caught", earned + " / " + totalBadges, this.b.n(), an.a.a(this.b.j())};
+        for (int i = 0; i < 4; i++) this.dgRecord(l2, records, labels[i], values[i], records.e() - pad * 2.5f - i * recH, recH, font, pad);
+        float railY = records.e() - pad * 2.5f - recH * 0.45f;
+        float railW = records.c() - pad * 2.0f;
+        l2.a(new Color(0.20f, 0.22f, 0.36f, 1.0f), records.a() + pad, railY, railW, 4.0f, 2.0f);
+        float progress = Math.min(1.0f, this.c.d() / (float)Math.max(1, this.d.c().size()));
+        if (progress > 0.0f) l2.a(new Color(0.38f, 0.40f, 0.63f, 1.0f), records.a() + pad, railY, railW * progress, 4.0f, 2.0f);
+        com.monmmo.client.z.l.a badges = new com.monmmo.client.z.l.a(area.a(), area.b(), area.c(), Math.max(1.0f, area.d() - topH - gap));
+        this.dgCard(l2, badges);
+        float dgPulse = 0.5f + 0.5f * (float)Math.sin((double)(System.currentTimeMillis() % 2400L) * 2.0 * Math.PI / 2400.0);
+        l2.a(this.e.h(), "LEAGUE BADGES  -  " + earned + " / " + totalBadges + " EARNED", badges.a() + pad, badges.e() - pad, font);
+        float dgLineH = l2.a(font);
+        float dgRowPitch = Math.max(1.0f, (badges.d() - pad * 2.0f - dgLineH - (float)regions.size() * (dgLineH + gap) - pad) / (float)Math.max(1, totalRows));
+        float dgCursorY = badges.e() - pad * 2.0f - dgLineH;
+        for (int r = 0; r < regions.size(); r++) {
+            int region = regions.get(r); List flags = this.b.h(region);
+            if (region == 4 && flags.size() > 8) flags = flags.subList(0, 8);
+            int count = 0;
+            for (Object flag : flags) if (Boolean.TRUE.equals(flag)) count++;
+            l2.a(this.e.g(), aa.a.a(region) + " League (" + count + " / " + flags.size() + " Earned)", badges.a() + pad, dgCursorY, font);
+            dgCursorY -= dgLineH + gap;
+            float cellW = (badges.c() - pad * 2.0f) / 8.0f;
+            int badgeRows = Math.max(1, (flags.size() + 7) / 8);
+            float cellH = Math.max(1.0f, dgRowPitch - gap * 0.6f);
+            String[][] names = {{"Boulder", "Cascade", "Thunder", "Rainbow", "Soul", "Marsh", "Volcano", "Earth"}, {"Stone", "Knuckle", "Dynamo", "Heat", "Balance", "Feather", "Mind", "Rain"}, {"Trio", "Basic", "Insect", "Bolt", "Quake", "Jet", "Freeze", "Legend"}, {"Coal", "Forest", "Cobble", "Fen", "Relic", "Mine", "Icicle", "Beacon"}, {"Zephyr", "Hive", "Plain", "Fog", "Storm", "Mineral", "Glacier", "Rising"}};
+            for (int row = 0; row < badgeRows; row++) {
+                float rowBottom = dgCursorY - (float)(row + 1) * dgRowPitch;
+                for (int col = 0; col < 8; col++) {
+                    int i = row * 8 + col;
+                    if (i >= flags.size()) break;
+                    com.monmmo.client.z.l.a cell = new com.monmmo.client.z.l.a(badges.a() + pad + (float)col * cellW, rowBottom + (dgRowPitch - cellH) * 0.5f, cellW - gap * 0.5f, cellH);
+                    this.dgCard(l2, cell);
+                    Texture badge = this.d.b(region, i);
+                    if (badge != null) {
+                        float labelFont = font * 0.72f;
+                        float labelH = l2.a(labelFont);
+                        float sz = Math.max(1.0f, Math.min(cell.c() - 10.0f, cell.d() - labelH - 10.0f));
+                        float bx = cell.a() + (cell.c() - sz) / 2.0f;
+                        float by = cell.b() + labelH + (cell.d() - labelH - sz) / 2.0f;
+                        if (Boolean.TRUE.equals(flags.get(i))) {
+                            float bcx = bx + sz * 0.5f;
+                            float bcy = by + sz * 0.5f;
+                            float glow = sz * (1.16f + 0.12f * dgPulse);
+                            l2.a(new Color(0.58f, 0.47f, 1.0f, 0.13f + 0.18f * dgPulse), bcx - glow * 0.5f, bcy - glow * 0.5f, glow, glow, glow * 0.5f);
+                            float pulseSz = sz * (1.0f + 0.035f * dgPulse);
+                            l2.b(badge, bcx - pulseSz * 0.5f, bcy - pulseSz * 0.5f, pulseSz, pulseSz);
+                        } else {
+                            this.a(l2, badge, bx, by, sz);
+                        }
+                        String badgeName;
+                        if (region == 4 && i >= 8 && i - 8 < names[0].length) badgeName = names[0][i - 8];
+                        else if (region >= 0 && region < names.length && i < names[region].length) badgeName = names[region][i];
+                        else badgeName = String.valueOf(i + 1);
+                        l2.c(this.e.h(), l2.a(badgeName, cell.c() - 4.0f, labelFont), cell.a() + cell.c() / 2.0f, cell.b() + labelH + 3.0f, labelFont);
+                    }
+                }
+            }
+            dgCursorY -= (float)badgeRows * dgRowPitch;
+        }
+    }
+
+    private void dgCard(l draw, com.monmmo.client.z.l.a r) {
+        draw.a(new Color(0.10f, 0.12f, 0.22f, 0.88f), new Color(0.30f, 0.32f, 0.47f, 0.8f), r.a(), r.b(), r.c(), r.d(), 10.0f, 1.1f);
+    }
+
+    private void dgRecord(l draw, com.monmmo.client.z.l.a r, String label, String value, float y, float height, float font, float pad) {
+        draw.a(this.e.h(), label, r.a() + pad, y, font);
+        draw.b(this.e.g(), draw.a(value, r.c() * 0.56f, font), r.f() - pad, y, font);
+        draw.a(new Color(0.29f, 0.31f, 0.44f, 0.45f), r.a() + pad, y - height + 5.0f, r.c() - pad * 2.0f, 1.0f);
+    }
+
+    private TextureRegion dgPortrait() {
+        try {
+            com.badlogic.gdx.ApplicationListener listener = com.badlogic.gdx.Gdx.app == null ? null : com.badlogic.gdx.Gdx.app.getApplicationListener();
+            if (!(listener instanceof com.monmmo.client.aa)) return null;
+            com.monmmo.client.aa client = (com.monmmo.client.aa)listener;
+            com.monmmo.client.ab.bl sprite = com.monmmo.client.aa.bN(client);
+            if (sprite == null) sprite = com.monmmo.client.aa.bY(client);
+            return sprite == null ? null : this.dgSpriteRegion(sprite);
+        } catch (Throwable ignored) { return null; }
+    }
+
+    private TextureRegion dgSpriteRegion(com.monmmo.client.ab.bl sprite) {
+        for (java.lang.reflect.Method method : sprite.getClass().getMethods()) {
+            if (!method.getName().equals("a") || method.getReturnType() != TextureRegion.class) continue;
+            Class<?>[] params = method.getParameterTypes();
+            try {
+                if (params.length == 7 && params[0].isInstance(com.monmmo.client.ab.dn.a))
+                    return (TextureRegion)method.invoke(sprite, com.monmmo.client.ab.dn.a, 0.0f, false, 0, 0, null, 0.0d);
+                if (params.length == 5 && params[0].isInstance(com.monmmo.client.ab.dn.a))
+                    return (TextureRegion)method.invoke(sprite, com.monmmo.client.ab.dn.a, 0.0f, false, 0, 0);
+            } catch (ReflectiveOperationException ignored) {
+            }
+        }
+        return null;
     }
 
     private final void a(l l2, com.monmmo.client.z.l.a a2, c c2, db db2) {
@@ -754,4 +879,3 @@ implements cp {
         }
     }
 }
-

@@ -15,14 +15,17 @@ public final class DarkGlassBattle {
     // Split so the shadow build's source remapper leaves these runtime names alone.
     private static final String PKG = "com.monmmo." + "client";
     private static boolean broken;
-    private static Field screenField;   // aa.bs  : z.b.x
-    private static Field battleField;   // x.i    : ab.ao
-    private static Field turnField;     // x.ap   : int
-    private static Method slotsMethod;  // x.a(ab.ao$e, boolean) : List<Integer> (0 ok, 1 status, 2 fainted, 3 empty)
+    private static Field screenField;   // aa.bF : z.b.y
+    private static Field battleField;   // y.i   : ab.ap
+    private static Field turnField;     // y.ar  : int
+    private static Field phaseField;    // y.an  : y$af
+    private static Method slotsMethod;  // y.a(ab.ap$e) : List<Integer>
     private static Method ours;         // ao.u()
     private static Method theirs;       // ao.v()
     private static Method wild;         // ao.p()
     private static Method duel;         // ao.t()
+    private static Method partner;      // ap.n()
+    private static Method busy;         // y.F()
     private static Method active;       // ao$e.l() : ab.ao$d (the mon on the field)
     private static Field dexField;      // x.e : ab.jc   (species lookup)
     private static Field dataField;     // x.c : z.m     (game data; .e() is the growth table ab.fc)
@@ -35,6 +38,7 @@ public final class DarkGlassBattle {
     public static List fakeTheirs;
     public static int fakeTurn;
     public static int fakeToNext = -1;
+    public static String fakeWaitingMessage;
 
     private DarkGlassBattle() {
     }
@@ -70,6 +74,8 @@ public final class DarkGlassBattle {
                 theirs = ao.getMethod("v");
                 wild = ao.getMethod("p");
                 duel = ao.getMethod("t");
+                partner = ao.getMethod("n");
+                busy = xc.getMethod("F");
                 active = side.getMethod("l");
                 Class<?> mon = Class.forName(PKG + ".ab.ap$d");
                 dexField = xc.getDeclaredField("e");
@@ -102,6 +108,37 @@ public final class DarkGlassBattle {
             return battleField.get(x) == null ? 0 : turnField.getInt(x);
         } catch (Throwable t) {
             return 0;
+        }
+    }
+
+    /** A player wait label while a duel or partner battle awaits another action. */
+    public static String waitingMessage() {
+        if (fakeWaitingMessage != null) {
+            return fakeWaitingMessage;
+        }
+        Object x = screen();
+        if (x == null) {
+            return null;
+        }
+        try {
+            Object battle = battleField.get(x);
+            if (battle == null) {
+                return null;
+            }
+            if (phaseField == null) {
+                phaseField = x.getClass().getDeclaredField("an");
+                phaseField.setAccessible(true);
+            }
+            Object phase = phaseField.get(x);
+            if (!(phase instanceof Enum) || !((Enum<?>)phase).name().equals("d") || ((Boolean)busy.invoke(x))) {
+                return null;
+            }
+            if ((Boolean)duel.invoke(battle)) {
+                return "Waiting for other player";
+            }
+            return (Boolean)partner.invoke(battle) ? "Waiting for partner" : null;
+        } catch (Throwable t) {
+            return null;
         }
     }
 

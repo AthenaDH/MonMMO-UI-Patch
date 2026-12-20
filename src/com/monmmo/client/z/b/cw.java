@@ -577,7 +577,7 @@ public final class cw {
         float f6 = (a4.c() + 10.0f * f5) * (1.0f - RangesKt.coerceIn((float)f2, (float)0.0f, (float)1.0f));
         com.monmmo.client.z.l.a a5 = new com.monmmo.client.z.l.a(a4.a() + (bl2 ? f6 : -f6), a4.b(), a4.c(), a4.d());
         if (this.dg()) {
-            return this.dgBox(a5, bl2, string, n2, f3, n3, n4, string2, f4, bl3, n5, texture, list, bl5);
+            return this.dgBox(a5, bl2, string, n2, f3, n3, n4, string2, f4, bl3, n5, texture, list, bl5, bl4);
         }
         String string4 = bl2 ? (bl5 ? this.d.a("box.selfSlim.image", "box-self-slim") : this.d.a("box.self.image", "box-self")) : this.d.a("box.enemy.image", "box-enemy");
         Color color = r;
@@ -1889,7 +1889,23 @@ public final class cw {
         this.dgText(label, r.a() + r.c() / 2.0f, r.b() + (r.d() + cap) / 2.0f, font, this.dgColor("darkglass.ink.gold", "E9C46A"), 0.0f, 1, cap);
     }
 
-    private final com.monmmo.client.z.l.a dgBox(com.monmmo.client.z.l.a a5, boolean self, String name, int level, float hpShown, int hpCur, int hpMax, String status, Float xp, boolean caught, int gender, Texture texture, List chips, boolean slim) {
+    private final void dgWaiting() {
+        String label = DarkGlassBattle.waitingMessage();
+        if (label == null) {
+            return;
+        }
+        float s = this.i;
+        String font = this.a("action.subtitle.font", "subtitle");
+        float cap = 11.0f * s;
+        String dots = "...".substring(0, (int)((System.currentTimeMillis() / 500L) % 4L));
+        float w = Math.min(this.h.c() - 24.0f * s, Math.max(220.0f * s, this.a(label + "...", font, cap) + 32.0f * s));
+        float h = 32.0f * s;
+        com.monmmo.client.z.l.a r = new com.monmmo.client.z.l.a((float)MathKt.roundToInt((float)(this.h.a() + (this.h.c() - w) / 2.0f)), (float)MathKt.roundToInt((float)(this.h.e() - h - 32.0f * s)), (float)MathKt.roundToInt((float)w), (float)MathKt.roundToInt((float)h));
+        this.dgPlate(r, "darkglass.plate", "glass-plate");
+        this.dgText(label + dots, r.a() + r.c() / 2.0f, r.b() + (r.d() + cap) / 2.0f, font, Color.WHITE, r.c() - 16.0f * s, 1, cap);
+    }
+
+    private final com.monmmo.client.z.l.a dgBox(com.monmmo.client.z.l.a a5, boolean self, String name, int level, float hpShown, int hpCur, int hpMax, String status, Float xp, boolean caught, int gender, Texture texture, List chips, boolean slim, boolean trainerBattle) {
         float s = this.i;
         com.monmmo.client.z.l.a given = a5;
         float padX = this.d.a("darkglass.plate.padX", 9.0f) * s;
@@ -1897,6 +1913,7 @@ public final class cw {
         float gap = this.d.a("box.labelGap", 2.0f) * s;
         float band = this.d.a("box.labelBand", 15.0f) * s;
         boolean full = self && !slim;
+        boolean showHpNumbers = full || (!self && !trainerBattle && hpMax > 0);
         float xpH = full ? (this.d.a("bar.xp.height", 5.0f) + this.d.a("box.labelGap", 2.0f) + 2.0f) * s : 0.0f;
         List party = DarkGlassBattle.slots(self);
         float ball = this.d.a("darkglass.party.ball", 14.0f) * s;
@@ -1955,12 +1972,14 @@ public final class cw {
         float frac = hpMax > 0 ? RangesKt.coerceIn((float)(hpShown / (float)hpMax), (float)0.0f, (float)1.0f) : 0.0f;
         String numbers = hpCur + this.d.a("box.numbers.separator", " / ") + hpMax;
         float numCap = Math.min(this.d.a("box.numbers.cap", 11.0f) * s, 11.0f * s);
-        float numW = full ? this.a(numbers, numFont, numCap) + 8.0f * s : 0.0f;
+        float numW = showHpNumbers ? this.a(numbers, numFont, numCap) + 8.0f * s : 0.0f;
         this.dgText(tag, a5.a(), rowMid + tagCap / 2.0f, sub, this.dgColor("darkglass.ink.gold", "E9C46A"), 0.0f, 0, tagCap);
         com.monmmo.client.z.l.a bar = new com.monmmo.client.z.l.a(a5.a() + tagW, (float)MathKt.roundToInt((float)(rowMid - barH / 2.0f)), RangesKt.coerceAtLeast((float)(a5.c() - tagW - numW), (float)4.0f), barH);
         this.dgBar(bar, frac, this.b(frac));
-        if (full) {
+        if (showHpNumbers) {
             this.dgText(numbers, a5.f(), rowMid + numCap / 2.0f, numFont, Color.WHITE, 0.0f, 2, numCap);
+        }
+        if (full) {
             float xh = this.d.a("bar.xp.height", 5.0f) * s;
             float xy = a5.b() - gap - xh - 1.0f * s;
             float xCap = 6.5f * s;
@@ -1988,6 +2007,7 @@ public final class cw {
         }
         if (!self) {
             this.dgTurn();
+            this.dgWaiting();
         }
         com.monmmo.client.z.l.a side = null;
         if (status.length() > 0 && !hasStatus) {

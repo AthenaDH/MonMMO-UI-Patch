@@ -476,7 +476,21 @@ namespace MonMMOPatcher
             {
                 s.CopyTo(fs);
             }
-            if (File.Exists(dest)) File.Delete(dest);
+            if (File.Exists(dest))
+            {
+                try
+                {
+                    File.SetAttributes(dest, FileAttributes.Normal);
+                    File.Delete(dest);
+                }
+                catch (Exception ex)
+                {
+                    if (!(ex is UnauthorizedAccessException) && !(ex is IOException)) throw;
+                    string aside = dest + ".old" + DateTime.UtcNow.Ticks;
+                    File.Move(dest, aside);
+                    try { File.Delete(aside); } catch (Exception) { }
+                }
+            }
             File.Move(tmp, dest);
             return new FileInfo(dest).Length;
         }
@@ -586,8 +600,8 @@ namespace MonMMOPatcher
     internal static class Client
     {
         public const string JarPrefix = "MonMMO-DarkGlass-";
-        /// <summary>The patch version this patcher installs. The Dark Glass Updater compares it with darkglass.nl/latest.json.</summary>
-        public const string PatchVersion = "1.6.5";
+        public const string SupportedVersion = "0.2.225";
+        public const string PatchVersion = "1.7.11";
         public const string VersionFile = "MonMMO-DarkGlass.version";
 
         public static readonly ClientPart[] Parts =
@@ -732,6 +746,8 @@ namespace MonMMOPatcher
 
         public static void Install(string appDir, ClientPart part, Action<string> log)
         {
+            if (!File.Exists(Path.Combine(appDir, "client-" + SupportedVersion + ".jar")))
+                throw new InvalidOperationException("This patch requires MonMMO client " + SupportedVersion + ". Update the game through the launcher first.");
             RemoveLegacy(appDir, log);
             foreach (string jar in part.Jars)
             {
@@ -867,12 +883,19 @@ namespace MonMMOPatcher
     internal static class Launcher
     {
         public const string PayloadName = "monmmo-launcher-darkglass.exe";
+        public const string PatchVersion = "1.7.11";
+        public const string UpdaterName = "DarkGlass-Updater.exe";
         public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonMMO Launcher");
         public static readonly string Original = Path.Combine(Dir, "monmmo-launcher.exe");
         public static readonly string DarkGlass = Path.Combine(Dir, PayloadName);
-        public const string UpdaterName = "DarkGlass-Updater.exe";
         public static readonly string Updater = Path.Combine(Dir, UpdaterName);
         public static readonly string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MonMMO Dark Glass.lnk");
+
+        public static void MarkVersion()
+        {
+            try { if (File.Exists(Updater)) File.WriteAllText(Path.Combine(Dir, "version.txt"), PatchVersion, new UTF8Encoding(false)); }
+            catch (Exception) { }
+        }
 
         public static bool Found { get { return File.Exists(Original) || File.Exists(DarkGlass); } }
         public static bool Installed { get { return File.Exists(DarkGlass); } }
@@ -911,14 +934,33 @@ namespace MonMMOPatcher
             CloseRunning(log);
             long n = Payload.CopyTo(PayloadName, DarkGlass);
             log("Installed " + PayloadName + " (" + (n / (1024 * 1024)) + " MB) beside the original launcher, which is left untouched.");
-            bool updater = InstallUpdater(log);
+            if (Payload.Has(UpdaterName))
+            {
+                try
+                {
+                    // A running updater (the shortcut's, or the autostarted one) cannot be overwritten but it can be renamed.
+                    if (File.Exists(Updater))
+                    {
+                        try { File.Move(Updater, Updater + ".old" + DateTime.Now.Ticks); }
+                        catch (Exception) { }
+                    }
+                    Payload.CopyTo(UpdaterName, Updater);
+                    log("Installed Dark Glass update checker.");
+                    SetAutostart(true, log);
+                }
+                catch (Exception ex)
+                {
+                    log("Could not replace the update checker (" + ex.Message + "). Continuing; it will update next time.");
+                }
+            }
+            MarkVersion();
             KeepPatcher(log);
-            if (!shortcut && updater && File.Exists(Shortcut)) shortcut = true; // move an existing shortcut onto the updater
             if (shortcut)
             {
                 try
                 {
-                    CreateShortcut(Shortcut, updater ? Updater : DarkGlass, Dir);
+                    string updaterExe = Path.Combine(Dir, "DarkGlass-Updater.exe");
+                    CreateShortcut(Shortcut, File.Exists(updaterExe) ? updaterExe : DarkGlass, Dir);
                     log("Created desktop shortcut \"MonMMO Dark Glass\".");
                 }
                 catch (Exception ex)
@@ -928,34 +970,21 @@ namespace MonMMOPatcher
             }
         }
 
-        /// <summary>
-        /// The updater is what the desktop shortcut starts: it checks darkglass.nl for a newer patch, then
-        /// opens the launcher. It may be the program running this install (an update), so a copy in use is
-        /// renamed out of the way first; Windows allows renaming a running exe.
-        /// </summary>
-        private static bool InstallUpdater(Action<string> log)
+        private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+        private const string RunValue = "MonMMO Dark Glass Bridge";
+
+        /// <summary>Per-user autostart (HKCU Run) of the update checker's bridge, so the launcher's Mods and update buttons work however the launcher is opened. Removed again by Remove.</summary>
+        public static void SetAutostart(bool on, Action<string> log)
         {
-            if (!Payload.Has(UpdaterName)) return false;
             try
             {
-                foreach (string old in Directory.GetFiles(Dir, UpdaterName + ".old*"))
+                using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
                 {
-                    try { File.Delete(old); } catch (Exception) { }
+                    if (on) { k.SetValue(RunValue, "\"" + Updater + "\" --serve"); log("Start the launcher helper at sign-in (Run entry \"" + RunValue + "\")."); }
+                    else if (k.GetValue(RunValue) != null) { k.DeleteValue(RunValue); log("Removed the launcher helper's sign-in entry."); }
                 }
-                if (File.Exists(Updater))
-                {
-                    try { File.Delete(Updater); }
-                    catch (Exception) { File.Move(Updater, Updater + ".old" + DateTime.Now.Ticks); }
-                }
-                Payload.CopyTo(UpdaterName, Updater);
-                log("Installed the Dark Glass Updater: the shortcut checks darkglass.nl for a new patch before it opens the launcher.");
-                return true;
             }
-            catch (Exception ex)
-            {
-                log("Note: the updater could not be installed (" + ex.Message + "). The launcher works without it.");
-                return File.Exists(Updater);
-            }
+            catch (Exception ex) { log("Note: could not change the sign-in entry (" + ex.Message + ")."); }
         }
 
         public static readonly string KeptPatcher = Path.Combine(Dir, "darkglass", "MonMMO-Patcher.exe");
@@ -982,6 +1011,7 @@ namespace MonMMOPatcher
 
         public static void Remove(Action<string> log)
         {
+            SetAutostart(false, log);
             CloseRunning(log);
             try { if (File.Exists(KeptPatcher)) File.Delete(KeptPatcher); } catch (Exception) { }
             if (File.Exists(Updater))
@@ -993,6 +1023,10 @@ namespace MonMMOPatcher
                 File.Delete(DarkGlass);
                 log("Removed " + PayloadName + ". The original launcher is unchanged.");
             }
+            foreach (Process u in Process.GetProcessesByName("DarkGlass-Updater")) { try { u.Kill(); u.WaitForExit(3000); } catch (Exception) { } }
+            if (File.Exists(Updater)) { try { File.Delete(Updater); } catch (Exception) { try { File.Move(Updater, Updater + ".old" + DateTime.Now.Ticks); } catch (Exception) { } } }
+            string versionFile = Path.Combine(Dir, "version.txt");
+            if (File.Exists(versionFile)) File.Delete(versionFile);
             if (File.Exists(Shortcut))
             {
                 File.Delete(Shortcut);
@@ -1063,6 +1097,7 @@ namespace MonMMOPatcher
         }
 
         public bool IsHdItems { get { return BackupDir.IndexOf("hd-items", StringComparison.OrdinalIgnoreCase) >= 0; } }
+        public bool IsBetterShiny { get { return BackupDir.IndexOf("shiny", StringComparison.OrdinalIgnoreCase) >= 0; } }
 
         public string DisplayName
         {
@@ -1071,7 +1106,8 @@ namespace MonMMOPatcher
                 if (Download) return MovingBattlers.Name;
                 if (IsHdItems) return "HD Items";
                 if (BackupDir.IndexOf("shiny", StringComparison.OrdinalIgnoreCase) >= 0) return "Better Shiny + aura";
-                return Path.GetFileNameWithoutExtension(ModName);
+                return ModName.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                    ? Path.GetFileNameWithoutExtension(ModName) : ModName;
             }
         }
 
@@ -1130,6 +1166,14 @@ namespace MonMMOPatcher
     internal static class Mods
     {
         public const string BuiltInRoot = "<built in>";
+
+        private static HashSet<string> ProtectedShinyFiles(string gameRoot, ModPackage package)
+        {
+            if (package.IsBetterShiny) return new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            ModPackage shiny = Scan(DefaultRoots(), null).FirstOrDefault(p => p.IsBetterShiny && IsInstalled(gameRoot, p));
+            return shiny == null ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                : new HashSet<string>(shiny.Files, StringComparer.OrdinalIgnoreCase);
+        }
 
         /// <summary>Where mods come from, first match per mod wins: a folder picked in the wizard, then the
         /// mods built into the exe, then a mods folder beside it, then the user's MODS\converted.</summary>
@@ -1280,6 +1324,7 @@ namespace MonMMOPatcher
             string index = Path.Combine(baked, "ui", "battle", "species", "index.json");
             if (!File.Exists(index)) throw new InvalidOperationException("MonMMO game data not found at " + baked);
 
+            bool mergeBattleIndex = false;
             const string IndexRel = "ui/battle/species/index.json";
             string mergedIndex = null;
             if (p.IndexPatch != null)
@@ -1292,8 +1337,7 @@ namespace MonMMOPatcher
                 bool already = File.Exists(indexBak) && Sha256(indexBak) == p.IndexSha;
                 if (Sha256(index) != p.IndexSha && !already)
                 {
-                    throw new InvalidOperationException(p.DisplayName + ": the game's battle sprite index changed since this package was made " +
-                        "(the launcher probably updated the game). Nothing was changed. Convert the .mod again for this game version.");
+                    mergeBattleIndex = true;
                 }
             }
 
@@ -1301,6 +1345,7 @@ namespace MonMMOPatcher
 
             Directory.CreateDirectory(bak);
             List<string> added = ReadAdded(bak);
+            HashSet<string> protectedFiles = ProtectedShinyFiles(gameRoot, p);
             HashSet<string> wanted = new HashSet<string>(p.Files, StringComparer.OrdinalIgnoreCase);
             List<ZipArchive> zips = new List<ZipArchive>();
             int n = 0, backedUp = 0;
@@ -1321,6 +1366,7 @@ namespace MonMMOPatcher
                 {
                     i++;
                     if (i % 50 == 0) progress(i * 100 / p.Files.Count);
+                    if (protectedFiles.Contains(rel)) continue;
                     ZipArchiveEntry entry;
                     if (mergedIndex != null && string.Equals(rel, IndexRel, StringComparison.OrdinalIgnoreCase)) continue;
                     if (!entries.TryGetValue(rel, out entry)) continue;
@@ -1339,6 +1385,22 @@ namespace MonMMOPatcher
                     else if (!added.Contains(rel))
                     {
                         added.Add(rel);
+                    }
+                    if (mergeBattleIndex && rel.Equals("ui/battle/species/index.json", StringComparison.OrdinalIgnoreCase))
+                    {
+                        string liveJson = File.ReadAllText(dst, Encoding.UTF8);
+                        if (!File.Exists(b) || !liveJson.Contains("\"shinyAuraMod\""))
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(b));
+                            File.Copy(dst, b, true);
+                            backedUp++;
+                        }
+                        string modJson;
+                        using (StreamReader sr = new StreamReader(entry.Open(), Encoding.UTF8)) modJson = sr.ReadToEnd();
+                        MergeBattleSpeciesIndex(dst, liveJson, modJson);
+                        log(p.DisplayName + ": merged shiny animations into current battle sprite index.");
+                        n++;
+                        continue;
                     }
                     Directory.CreateDirectory(Path.GetDirectoryName(dst));
                     entry.ExtractToFile(dst, true);
@@ -1364,6 +1426,46 @@ namespace MonMMOPatcher
             }
             progress(100);
             log(p.DisplayName + ": installed " + n + " files, " + backedUp + " originals backed up to " + p.BackupDir + ".");
+        }
+
+        private static void MergeBattleSpeciesIndex(string dstPath, string liveJson, string modJson)
+        {
+            var js = new JavaScriptSerializer { MaxJsonLength = int.MaxValue };
+            var liveRoot = js.Deserialize<Dictionary<string, object>>(liveJson);
+            var modRoot = js.Deserialize<Dictionary<string, object>>(modJson);
+            if (liveRoot == null || modRoot == null) return;
+            object modFlag;
+            if (modRoot.TryGetValue("shinyAuraMod", out modFlag))
+            {
+                liveRoot["shinyAuraMod"] = modFlag;
+            }
+            string[] sections = new[] { "sprites", "femaleSprites" };
+            string[] keys = new[] { "shinyAnim", "backShinyAnim", "backAnim" };
+            foreach (string sec in sections)
+            {
+                object liveSecObj, modSecObj;
+                if (!liveRoot.TryGetValue(sec, out liveSecObj) || !modRoot.TryGetValue(sec, out modSecObj)) continue;
+                var liveSec = liveSecObj as Dictionary<string, object>;
+                var modSec = modSecObj as Dictionary<string, object>;
+                if (liveSec == null || modSec == null) continue;
+                foreach (var kv in modSec)
+                {
+                    object liveEntObj;
+                    if (!liveSec.TryGetValue(kv.Key, out liveEntObj)) continue;
+                    var liveEnt = liveEntObj as Dictionary<string, object>;
+                    var modEnt = kv.Value as Dictionary<string, object>;
+                    if (liveEnt == null || modEnt == null) continue;
+                    foreach (string k in keys)
+                    {
+                        object v;
+                        if (modEnt.TryGetValue(k, out v))
+                        {
+                            liveEnt[k] = v;
+                        }
+                    }
+                }
+            }
+            File.WriteAllText(dstPath, js.Serialize(liveRoot), Encoding.UTF8);
         }
 
         /// <summary>
@@ -1440,8 +1542,10 @@ namespace MonMMOPatcher
                 return;
             }
             int removed = 0, restored = 0;
+            HashSet<string> protectedFiles = ProtectedShinyFiles(gameRoot, p);
             foreach (string rel in ReadAdded(bak))
             {
+                if (protectedFiles.Contains(rel.Replace('\\', '/'))) continue;
                 if (rel.Contains("..")) continue;
                 string f = Path.Combine(baked, Rel(rel));
                 if (File.Exists(f)) { File.Delete(f); removed++; }
@@ -1451,6 +1555,7 @@ namespace MonMMOPatcher
             foreach (string f in Directory.GetFiles(bak, "*", SearchOption.AllDirectories))
             {
                 string rel = Path.GetFullPath(f).Substring(root.Length);
+                if (protectedFiles.Contains(rel.Replace('\\', '/'))) continue;
                 string dst = Path.Combine(baked, rel);
                 Directory.CreateDirectory(Path.GetDirectoryName(dst));
                 File.Copy(f, dst, true);
@@ -1675,7 +1780,7 @@ namespace MonMMOPatcher
             cardMods = Add(welcome, new ChoiceCard
             {
                 Title = "Install Mods",
-                Description = "Add your converted mods, like HD Items and Better Shiny + aura. Every replaced file is backed up and can be undone.",
+                Description = "Add converted mods, including Gen. 8 Style Icons, HD Items and Better Shiny. Replaced files are backed up and can be undone.",
                 Icon = Glyph.Mods,
                 Bounds = new Rectangle(28, 284, ClientSize.Width - 56, 160)
             });
@@ -2049,9 +2154,9 @@ namespace MonMMOPatcher
             if (app == null) return steps;
             string gameRoot = Client.GameRoot(app);
             bool install = rModInstall.Checked;
-            List<OptionRow> picked = modRows.Where(r => r.Checked && r.Enabled).ToList();
-            if (!install) picked.Reverse();   // undo the newest first
-            foreach (OptionRow row in picked)
+            IEnumerable<OptionRow> chosen = modRows.Where(r => r.Checked && r.Enabled)
+                .OrderBy(r => ((ModPackage)r.Tag2).IsBetterShiny ? (install ? 1 : 0) : (install ? 0 : 1));
+            foreach (OptionRow row in chosen)
             {
                 ModPackage pkg = (ModPackage)row.Tag2;
                 steps.Add(new Step

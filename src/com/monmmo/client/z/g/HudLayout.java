@@ -162,6 +162,7 @@ public final class HudLayout {
 
     public static boolean isInstantBattleText() {
         ensureInstantStringsLoaded();
+        com.monmmo.client.z.b.an.a.a(instantBattleTextEnabled);
         return instantBattleTextEnabled;
     }
 
@@ -207,6 +208,7 @@ public final class HudLayout {
     }
 
     private static void saveInstantStrings() {
+        com.monmmo.client.z.b.an.a.a(instantBattleTextEnabled);
         if (preferences == null && Gdx.app != null) {
             preferences = Gdx.app.getPreferences("monmmo-darkglass-hud");
         }

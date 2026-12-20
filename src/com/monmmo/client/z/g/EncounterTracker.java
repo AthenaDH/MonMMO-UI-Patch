@@ -42,12 +42,14 @@ public final class EncounterTracker {
     private static final Color CARD_FILL = new Color(0.055f, 0.068f, 0.135f, 0.78f);
     private static final Color CARD_BORDER = new Color(0.340f, 0.375f, 0.520f, 0.55f);
     private static final Color ROW_ALT = new Color(0.098f, 0.118f, 0.215f, 0.68f);
-    private static final Color ACCENT_FILL = new Color(0.243f, 0.192f, 0.408f, 0.92f);
+    private static final Color ACCENT_FILL = new Color(0.365f, 0.208f, 0.745f, 0.96f);
     private static final Color ACCENT_BORDER = new Color(0.741f, 0.604f, 1.000f, 1.0f);
     private static final Color TEXT_BRIGHT = new Color(0.945f, 0.960f, 1.000f, 1.0f);
     private static final Color TEXT_MUTED = new Color(0.640f, 0.690f, 0.805f, 1.0f);
     private static final Color GOLD = new Color(1.0f, 0.855f, 0.408f, 1.0f);
     private static final Color SHINY_COL = new Color(0.960f, 0.580f, 0.920f, 1.0f);
+    private static final Color TOTAL_FILL = new Color(0.30f, 0.25f, 0.13f, 0.90f);
+    private static final Color SHINY_FILL = new Color(0.32f, 0.16f, 0.29f, 0.90f);
     private static final Color DANGER_FILL = new Color(0.42f, 0.14f, 0.20f, 0.90f);
     private static final Color DANGER_BORDER = new Color(0.95f, 0.44f, 0.52f, 0.95f);
 
@@ -544,7 +546,7 @@ public final class EncounterTracker {
         float tScale = HudLayout.getScale("text-menu");
         float baseScale = RangesKt.coerceIn(fontScale * 0.88f * tScale, 0.58f, 1.45f);
         float smallScale = baseScale * 0.86f;
-        float pad = 10.0f * tScale;
+        float pad = 13.0f * tScale;
         float rowH = 26.0f * tScale;
         float hdrH = 22.0f * tScale;
         float gap = 5.0f * tScale;
@@ -576,7 +578,7 @@ public final class EncounterTracker {
 
         drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "NPC Dialogue (Skip)", dlgOn, smallScale, pointerX, pointerY, ACT_TEXT_DIALOGUE);
         curTop -= rowH + gap;
-        drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "Battle Text (Instant)", batOn, smallScale, pointerX, pointerY, ACT_TEXT_BATTLE);
+        drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "Battle (No Animations)", batOn, smallScale, pointerX, pointerY, ACT_TEXT_BATTLE);
         curTop -= rowH + gap;
         drawTextMenuRow(l2, ix, curTop - rowH, iw, rowH, "Auto Talk (Auto-Yes)", autoOn, smallScale, pointerX, pointerY, ACT_TEXT_AUTOTALK);
         curTop -= rowH + gap;
@@ -624,7 +626,8 @@ public final class EncounterTracker {
         float hdrH = Math.max(22.0f * tScale, lineH + 8.0f * tScale);
         float hdrY = top - pad - hdrH;
         com.monmmo.client.z.l.a hdrRect = new com.monmmo.client.z.l.a(innerX, hdrY, innerW, hdrH);
-        l2.a(TEXT_BRIGHT, "ENCOUNTER TRACKER", innerX + 2.0f, dj.a.a(l2, hdrRect, baseScale), baseScale);
+        l2.a(TEXT_BRIGHT, "Encounter Tracker", innerX + 2.0f, dj.a.a(l2, hdrRect, baseScale), baseScale);
+        l2.a(CARD_BORDER, x + 1.0f, hdrY - 5.0f * tScale, w - 2.0f, 1.0f);
 
         float closeSize = 18.0f * tScale;
         com.monmmo.client.z.l.a closeRect = new com.monmmo.client.z.l.a(innerX + innerW - closeSize, hdrY + (hdrH - closeSize) * 0.5f, closeSize, closeSize);
@@ -634,11 +637,11 @@ public final class EncounterTracker {
         String resetLbl = confirmingReset ? "Confirm?" : "Reset";
         float resetW = l2.a(resetLbl, smallScale) + 12.0f * tScale;
         com.monmmo.client.z.l.a resetRect = new com.monmmo.client.z.l.a(closeRect.a() - 6.0f * tScale - resetW, closeRect.b(), resetW, closeSize);
-        drawPill(l2, resetRect, resetLbl, smallScale, pointerX, pointerY, false, confirmingReset, ACT_RESET, 0);
+        drawPill(l2, resetRect, resetLbl, smallScale, pointerX, pointerY, false, true, ACT_RESET, 0);
 
         // Tabs row: Summary | History
         float tabH = Math.max(20.0f * tScale, lineH + 6.0f * tScale);
-        float tabY = hdrY - 5.0f * tScale - tabH;
+        float tabY = hdrY - 14.0f * tScale - tabH;
         float sumW = l2.a("Summary", smallScale) + 18.0f * tScale;
         float histW = l2.a("History", smallScale) + 18.0f * tScale;
         com.monmmo.client.z.l.a sumRect = new com.monmmo.client.z.l.a(innerX, tabY, sumW, tabH);
@@ -674,7 +677,7 @@ public final class EncounterTracker {
         float encBoxW = Math.max(54.0f * tScale, l2.a(encNum, smallScale) + 12.0f * tScale);
         float encBoxX = lx + l2.a("Encounters:", smallScale) + 6.0f * tScale;
         com.monmmo.client.z.l.a encBox = new com.monmmo.client.z.l.a(encBoxX, r1Y + 2.0f * tScale, encBoxW, rowH - 4.0f * tScale);
-        l2.a(PANEL_FILL, CARD_BORDER, encBox.a(), encBox.b(), encBox.c(), encBox.d(), 5.0f, 0.9f);
+        l2.a(TOTAL_FILL, GOLD, encBox.a(), encBox.b(), encBox.c(), encBox.d(), 5.0f, 0.9f);
         l2.c(GOLD, encNum, encBox.a() + encBox.c() * 0.5f, dj.a.a(l2, encBox, smallScale), smallScale);
 
         String totText = (pinTotal ? "[v] " : "[ ] ") + "Total";
@@ -699,7 +702,7 @@ public final class EncounterTracker {
         float infoX = rateRect.f() + 8.0f * tScale;
         float infoW = Math.max(40.0f, x + w - 8.0f * tScale - infoX);
         com.monmmo.client.z.l.a infoBox = new com.monmmo.client.z.l.a(infoX, r2Y + 2.0f * tScale, infoW, rowH - 4.0f * tScale);
-        l2.a(PANEL_FILL, CARD_BORDER, infoBox.a(), infoBox.b(), infoBox.c(), infoBox.d(), 5.0f, 0.9f);
+        l2.a(lastShinySpeciesId > 0 && !statModePhase ? SHINY_FILL : PANEL_FILL, lastShinySpeciesId > 0 && !statModePhase ? SHINY_COL : CARD_BORDER, infoBox.a(), infoBox.b(), infoBox.c(), infoBox.d(), 5.0f, 0.9f);
         String infoText;
         Color infoCol = TEXT_MUTED;
         if (statModePhase) {
@@ -728,7 +731,7 @@ public final class EncounterTracker {
         drawPill(l2, new com.monmmo.client.z.l.a(x, tblHdrY, nameColW, tblHdrH), nameHdr, smallScale, pointerX, pointerY, sortMode == 0 || sortMode == 3, false, ACT_SORT_NAME, 0);
         drawPill(l2, new com.monmmo.client.z.l.a(x + nameColW + 4.0f * tScale, tblHdrY, countColW, tblHdrH), cntHdr, smallScale, pointerX, pointerY, sortMode == 1 || sortMode == 2, false, ACT_SORT_COUNT, 0);
         com.monmmo.client.z.l.a pinHdrR = new com.monmmo.client.z.l.a(x + w - pinColW, tblHdrY, pinColW, tblHdrH);
-        l2.a(ACCENT_FILL, CARD_BORDER, pinHdrR.a(), pinHdrR.b(), pinHdrR.c(), pinHdrR.d(), 6.0f, 1.0f);
+        l2.a(CARD_FILL, CARD_BORDER, pinHdrR.a(), pinHdrR.b(), pinHdrR.c(), pinHdrR.d(), 6.0f, 1.0f);
         l2.c(TEXT_BRIGHT, "Pin", pinHdrR.a() + pinHdrR.c() * 0.5f, dj.a.a(l2, pinHdrR, smallScale), smallScale);
 
         // Table Rows

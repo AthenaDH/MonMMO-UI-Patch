@@ -1,0 +1,38 @@
+#!/bin/sh
+# Publish the mods tree from an upload folder into the web root's mods/ directory.
+# Usage: monmmo-publish-mods <upload-dir>      (upload-dir holds mods.json and the <id>-<version>.zip files)
+# Zips are immutable (the version is in the name): an existing zip with the same name must have the same sha256.
+# mods.json goes last and atomically, so a client never sees a list that points at a zip that is not there yet.
+set -eu
+SRC="${1:?upload dir}"
+ROOT=/srv/monmmo-updates
+DEST="$ROOT/mods"
+[ -f "$SRC/mods.json" ] || { echo "missing $SRC/mods.json" >&2; exit 1; }
+mkdir -p "$DEST"
+python3 - "$SRC" "$DEST" <<'PY'
+import hashlib, json, os, shutil, sys
+src, dest = sys.argv[1:3]
+doc = json.load(open(os.path.join(src, "mods.json")))
+assert doc.get("schema") == 1 and doc.get("mods"), "mods.json: schema 1 with a mods list expected"
+def sha(p):
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+for m in doc["mods"]:
+    name = m["file"]
+    assert "/" not in name and ".." not in name and name.endswith(".zip"), "bad file name " + name
+    s = os.path.join(src, name)
+    assert os.path.isfile(s), "missing " + name
+    assert os.path.getsize(s) == m["size"] and sha(s) == m["sha256"], name + ": size/sha256 differ from mods.json"
+    d = os.path.join(dest, name)
+    if os.path.exists(d):
+        assert sha(d) == m["sha256"], name + " exists with different content; bump the version in its name"
+        continue
+    shutil.copyfile(s, d + ".tmp"); os.replace(d + ".tmp", d)
+    print("added", name)
+shutil.copyfile(os.path.join(src, "mods.json"), os.path.join(dest, ".mods.json.tmp"))
+os.replace(os.path.join(dest, ".mods.json.tmp"), os.path.join(dest, "mods.json"))
+print("published mods.json with", len(doc["mods"]), "mods")
+PY
