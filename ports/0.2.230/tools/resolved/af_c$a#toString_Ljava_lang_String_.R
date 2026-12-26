@@ -1,0 +1,30 @@
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.a:Ljava/util/List;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.b:Ljava/util/List;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.c:Ljava/util/List;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.d:Lcom/monmmo/client/af/m/a;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.e:Lcom/monmmo/client/af/m/a;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.f:I
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.g:Lcom/monmmo/client/af/m/a;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.h:Lcom/monmmo/client/af/m/a;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.i:Lcom/monmmo/client/af/m/a;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.j:Lcom/monmmo/client/af/m/a;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.k:Lcom/monmmo/client/af/m/a;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.l:I
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.m:Lcom/monmmo/client/af/m/a;
+ALOAD 0
+GETFIELD com/monmmo/client/af/c$a.n:Ljava/util/List;
+INVOKEDYNAMIC makeConcatWithConstants(Ljava/util/List;Ljava/util/List;Ljava/util/List;Lcom/monmmo/client/af/m/a;Lcom/monmmo/client/af/m/a;ILcom/monmmo/client/af/m/a;Lcom/monmmo/client/af/m/a;Lcom/monmmo/client/af/m/a;Lcom/monmmo/client/af/m/a;Lcom/monmmo/client/af/m/a;ILcom/monmmo/client/af/m/a;Ljava/util/List;)Ljava/lang/String;[Layout(pageTabs=, scopeTabs=, cells=, footer=, detail=, first=, preview=, previousArt=, nextArt=, previousPage=, nextPage=, pageSize=, claim=, choices=)]
+ARETURN 

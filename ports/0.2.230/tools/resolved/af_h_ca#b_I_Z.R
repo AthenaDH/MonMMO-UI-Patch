@@ -1,0 +1,80 @@
+ALOAD 0
+INVOKEVIRTUAL com/monmmo/client/af/h/ca.n()Lcom/monmmo/client/ah/lm;
+DUP
+IFNONNULL L0
+POP
+ICONST_0
+IRETURN
+L0:
+ASTORE 2
+ALOAD 0
+GETFIELD com/monmmo/client/af/h/ca.M:I
+ILOAD 1
+IADD
+ISTORE 3
+L1:
+ICONST_0
+ILOAD 3
+IF_ICMPGT L3
+ILOAD 3
+ICONST_4
+IF_ICMPGE L2
+ICONST_1
+GOTO L4
+L2:
+ICONST_0
+GOTO L4
+L3:
+ICONST_0
+L4:
+IFEQ L11
+ALOAD 2
+INVOKEVIRTUAL com/monmmo/client/ah/lm.l()Ljava/util/List;
+ILOAD 3
+INVOKESTATIC kotlin/collections/CollectionsKt.getOrNull(Ljava/util/List;I)Ljava/lang/Object;
+CHECKCAST com/monmmo/client/ah/lm$b
+DUP
+IFNULL L8
+INVOKEVIRTUAL com/monmmo/client/ah/lm$b.a()I
+ISTORE 4
+ICONST_0
+ISTORE 5
+ILOAD 4
+IFEQ L5
+ICONST_1
+GOTO L6
+L5:
+ICONST_0
+L6:
+NOP
+ICONST_1
+IF_ICMPNE L7
+ICONST_1
+GOTO L9
+L7:
+ICONST_0
+GOTO L9
+L8:
+POP
+ICONST_0
+L9:
+IFEQ L10
+ALOAD 0
+ILOAD 3
+PUTFIELD com/monmmo/client/af/h/ca.M:I
+ALOAD 0
+ICONST_M1
+PUTFIELD com/monmmo/client/af/h/ca.N:I
+ALOAD 0
+INVOKEVIRTUAL com/monmmo/client/af/h/ca.N()V
+ICONST_1
+IRETURN
+L10:
+ILOAD 3
+ILOAD 1
+IADD
+ISTORE 3
+GOTO L1
+L11:
+ICONST_0
+IRETURN

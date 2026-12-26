@@ -14,6 +14,10 @@
 //        --launcher-install / --launcher-remove              Dark Glass launcher
 //        --mods-json [--dir ...]                             mods this patcher offers, as JSON (launcher Mods page)
 //        --mod-set <backupDir> on|off [--dir ...]            install or remove one of them
+//        --launcher-dir <dir>                                testing: stands in for %LOCALAPPDATA%\MonMMO Launcher; no running
+//                                                            program is closed or started, no sign-in entry or shortcut is changed
+//
+// SupportedVersion / PatchVersion below are the release's versions; build_release.ps1 can override them at build time.
 
 using System;
 using System.Collections;
@@ -28,6 +32,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
+using System.Security.Principal;
 using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
@@ -600,8 +605,8 @@ namespace MonMMOPatcher
     internal static class Client
     {
         public const string JarPrefix = "MonMMO-DarkGlass-";
-        public const string SupportedVersion = "0.2.225";
-        public const string PatchVersion = "1.7.11";
+        public const string SupportedVersion = "0.2.230";
+        public const string PatchVersion = "1.9.2";
         public const string VersionFile = "MonMMO-DarkGlass.version";
 
         public static readonly ClientPart[] Parts =
@@ -650,6 +655,7 @@ namespace MonMMOPatcher
             string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
             string[] candidates =
             {
+                LauncherGameDir(),
                 Path.Combine(local, "MonMMO", "game", "MonMMO"),
                 Path.Combine(local, "MonMMO", "game"),
                 Path.Combine(local, "MonMMO"),
@@ -660,6 +666,20 @@ namespace MonMMOPatcher
                 if (ResolveAppDir(c) != null) return c;
             }
             return null;
+        }
+
+        /// <summary>The game folder chosen in the official launcher (0.8.89 and newer, Settings), or null for the default one.</summary>
+        private static string LauncherGameDir()
+        {
+            try
+            {
+                string f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MonMMO Launcher", "config.json");
+                if (!File.Exists(f)) return null;
+                Dictionary<string, object> d = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.Deserialize<Dictionary<string, object>>(File.ReadAllText(f, Encoding.UTF8));
+                object v;
+                return d != null && d.TryGetValue("gameDir", out v) && v is string && ((string)v).Length > 0 ? (string)v : null;
+            }
+            catch (Exception) { return null; }
         }
 
         public static string ResolveAppDir(string root)
@@ -874,13 +894,44 @@ namespace MonMMOPatcher
     internal static class Launcher
     {
         public const string PayloadName = "monmmo-launcher-darkglass.exe";
-        public const string PatchVersion = "1.7.11";
+        public const string PatchVersion = Client.PatchVersion;
         public const string UpdaterName = "DarkGlass-Updater.exe";
-        public static readonly string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonMMO Launcher");
+        /// <summary>--launcher-dir, for tests: only files in that folder are touched.</summary>
+        private static readonly string TestDir = ArgValue("--launcher-dir");
+        public static readonly string Dir = TestDir ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonMMO Launcher");
         public static readonly string Original = Path.Combine(Dir, "monmmo-launcher.exe");
         public static readonly string DarkGlass = Path.Combine(Dir, PayloadName);
         public static readonly string Updater = Path.Combine(Dir, UpdaterName);
         public static readonly string Shortcut = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "MonMMO Dark Glass.lnk");
+
+        private static string ArgValue(string name)
+        {
+            string[] a = Environment.GetCommandLineArgs();
+            for (int i = 1; i + 1 < a.Length; i++) if (a[i] == name) return Path.GetFullPath(a[i + 1]);
+            return null;
+        }
+
+        /// <summary>
+        /// Remembers that the player took the patch out on purpose, so the update checker does not mistake it for a game
+        /// update that wiped the patch (which it repairs). Only for the player's own game folder, not for --dir copies.
+        /// </summary>
+        public static void MarkRemoved(string appDir, bool removed)
+        {
+            try
+            {
+                if (!Directory.Exists(Dir)) return;
+                string own = Client.ResolveAppDir(Client.DetectInstallDir());
+                if (TestDir == null && (own == null || !string.Equals(Path.GetFullPath(own), Path.GetFullPath(appDir), StringComparison.OrdinalIgnoreCase))) return;
+                string f = Path.Combine(Dir, "darkglass", "patch-removed");
+                if (removed)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(f));
+                    File.WriteAllText(f, "The Dark Glass patch was removed with the patcher. Installing it deletes this file.");
+                }
+                else if (File.Exists(f)) File.Delete(f);
+            }
+            catch (Exception) { }
+        }
 
         public static void MarkVersion()
         {
@@ -904,6 +955,7 @@ namespace MonMMOPatcher
 
         private static void CloseRunning(Action<string> log)
         {
+            if (TestDir != null) return;
             foreach (string name in new[] { "monmmo-launcher", "monmmo-launcher-darkglass" })
             {
                 foreach (Process p in Process.GetProcessesByName(name))
@@ -919,7 +971,61 @@ namespace MonMMOPatcher
             }
         }
 
-        public static void Install(bool shortcut, Action<string> log)
+        [StructLayout(LayoutKind.Sequential)]
+        private struct ProcessBasicInformation
+        {
+            public IntPtr ExitStatus, PebBaseAddress, AffinityMask, BasePriority, UniqueProcessId, InheritedFromUniqueProcessId;
+        }
+
+        [DllImport("ntdll.dll")]
+        private static extern int NtQueryInformationProcess(IntPtr process, int infoClass, ref ProcessBasicInformation info, int size, out int returned);
+
+        private static int ParentId()
+        {
+            try
+            {
+                ProcessBasicInformation pbi = new ProcessBasicInformation();
+                int got;
+                if (NtQueryInformationProcess(Process.GetCurrentProcess().Handle, 0, ref pbi, Marshal.SizeOf(pbi), out got) != 0) return -1;
+                return pbi.InheritedFromUniqueProcessId.ToInt32();
+            }
+            catch (Exception) { return -1; }
+        }
+
+        /// <summary>
+        /// Stops the old helper, which would otherwise hold the port (and stay the old version) until the next sign-in.
+        /// The updater that runs this patcher is left alone: it finishes the update and hands over by itself.
+        /// </summary>
+        private static void StopOldHelpers(Action<string> log)
+        {
+            if (TestDir != null) return;
+            int parent = ParentId();
+            foreach (Process u in Process.GetProcessesByName("DarkGlass-Updater"))
+            {
+                try
+                {
+                    if (u.Id == parent) continue;
+                    u.Kill();
+                    u.WaitForExit(3000);
+                    log("Stopped the previous launcher helper.");
+                }
+                catch (Exception) { }
+            }
+        }
+
+        private static void StartHelper(Action<string> log)
+        {
+            if (TestDir != null) return;
+            try
+            {
+                Process.Start(new ProcessStartInfo(Updater, "--serve") { WorkingDirectory = Dir, UseShellExecute = false, CreateNoWindow = true });
+                log("Started the launcher helper.");
+            }
+            catch (Exception ex) { log("Note: could not start the launcher helper (" + ex.Message + ")."); }
+        }
+
+        /// <summary>shortcut: true/false = the player's choice in the wizard, null = silent install, keep the earlier choice.</summary>
+        public static void Install(bool? shortcut, Action<string> log)
         {
             Directory.CreateDirectory(Dir);
             CloseRunning(log);
@@ -929,6 +1035,7 @@ namespace MonMMOPatcher
             {
                 try
                 {
+                    StopOldHelpers(log);
                     // A running updater (the shortcut's, or the autostarted one) cannot be overwritten but it can be renamed.
                     if (File.Exists(Updater))
                     {
@@ -938,6 +1045,7 @@ namespace MonMMOPatcher
                     Payload.CopyTo(UpdaterName, Updater);
                     log("Installed Dark Glass update checker.");
                     SetAutostart(true, log);
+                    StartHelper(log);
                 }
                 catch (Exception ex)
                 {
@@ -946,7 +1054,13 @@ namespace MonMMOPatcher
             }
             MarkVersion();
             KeepPatcher(log);
-            if (shortcut)
+            try
+            {
+                if (shortcut.HasValue) DarkGlassShared.Shortcuts.SetWanted(Dir, shortcut.Value);
+                DarkGlassShared.Shortcuts.Point(Dir, DarkGlassShared.Shortcuts.Wanted(Dir), TestDir != null, log);
+            }
+            catch (Exception ex) { log("Note: the MonMMO shortcuts were not changed (" + ex.Message + ")."); }
+            if (shortcut == true && TestDir == null)
             {
                 try
                 {
@@ -967,6 +1081,7 @@ namespace MonMMOPatcher
         /// <summary>Per-user autostart (HKCU Run) of the update checker's bridge, so the launcher's Mods and update buttons work however the launcher is opened. Removed again by Remove.</summary>
         public static void SetAutostart(bool on, Action<string> log)
         {
+            if (TestDir != null) return;
             try
             {
                 using (Microsoft.Win32.RegistryKey k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(RunKey))
@@ -987,11 +1102,21 @@ namespace MonMMOPatcher
             {
                 string self = Assembly.GetExecutingAssembly().Location;
                 if (string.Equals(Path.GetFullPath(self), Path.GetFullPath(KeptPatcher), StringComparison.OrdinalIgnoreCase)) return;
-                Directory.CreateDirectory(Path.GetDirectoryName(KeptPatcher));
+                string dir = Path.GetDirectoryName(KeptPatcher), versionFile = Path.Combine(dir, "patcher.version");
+                Directory.CreateDirectory(dir);
+                // The updater reads patcher.version to know whether this copy is new enough. It may have just put this same file here.
+                if (File.Exists(KeptPatcher) && File.Exists(versionFile) && File.ReadAllText(versionFile).Trim() == PatchVersion
+                    && Payload.HashFile(KeptPatcher) == Payload.HashFile(self)) return;
                 string tmp = KeptPatcher + ".tmp";
                 File.Copy(self, tmp, true);
-                if (File.Exists(KeptPatcher)) File.Delete(KeptPatcher);
+                if (File.Exists(KeptPatcher))
+                {
+                    string bak = KeptPatcher + ".bak";
+                    if (File.Exists(bak)) File.Delete(bak);
+                    File.Move(KeptPatcher, bak);
+                }
                 File.Move(tmp, KeptPatcher);
+                File.WriteAllText(versionFile, PatchVersion, new UTF8Encoding(false));
                 log("Kept a copy of the patcher for the launcher's Mods page.");
             }
             catch (Exception ex)
@@ -1004,6 +1129,7 @@ namespace MonMMOPatcher
         {
             SetAutostart(false, log);
             CloseRunning(log);
+            try { DarkGlassShared.Shortcuts.Point(Dir, false, TestDir != null, log); } catch (Exception ex) { log("Note: the MonMMO shortcuts were not changed back (" + ex.Message + ")."); }
             try { if (File.Exists(KeptPatcher)) File.Delete(KeptPatcher); } catch (Exception) { }
             if (File.Exists(Updater))
             {
@@ -1014,11 +1140,11 @@ namespace MonMMOPatcher
                 File.Delete(DarkGlass);
                 log("Removed " + PayloadName + ". The original launcher is unchanged.");
             }
-            foreach (Process u in Process.GetProcessesByName("DarkGlass-Updater")) { try { u.Kill(); u.WaitForExit(3000); } catch (Exception) { } }
+            StopOldHelpers(log);
             if (File.Exists(Updater)) { try { File.Delete(Updater); } catch (Exception) { try { File.Move(Updater, Updater + ".old" + DateTime.Now.Ticks); } catch (Exception) { } } }
             string versionFile = Path.Combine(Dir, "version.txt");
             if (File.Exists(versionFile)) File.Delete(versionFile);
-            if (File.Exists(Shortcut))
+            if (TestDir == null && File.Exists(Shortcut))
             {
                 File.Delete(Shortcut);
                 log("Removed the desktop shortcut.");
@@ -1157,6 +1283,11 @@ namespace MonMMOPatcher
     internal static class Mods
     {
         public const string BuiltInRoot = "<built in>";
+        /// <summary>
+        /// Moving Battlers is not in the wizard's list, as in the v1.7.x and v1.8.x releases: it rewrites the game's sprite
+        /// index and has not been tried on the current client. Set to true to offer it again after testing.
+        /// </summary>
+        public static readonly bool OfferMovingBattlers = false;
 
         private static HashSet<string> ProtectedShinyFiles(string gameRoot, ModPackage package)
         {
@@ -1201,7 +1332,7 @@ namespace MonMMOPatcher
                         }
                         catch (Exception ex) { if (warn != null) warn("Skipped built-in " + res + ": " + ex.Message); }
                     }
-                    if (!byBackup.ContainsKey(MovingBattlers.BackupDir)) byBackup[MovingBattlers.BackupDir] = MovingBattlers.Package();
+                    if (OfferMovingBattlers && !byBackup.ContainsKey(MovingBattlers.BackupDir)) byBackup[MovingBattlers.BackupDir] = MovingBattlers.Package();
                     continue;
                 }
                 if (string.IsNullOrEmpty(root) || !Directory.Exists(root)) continue;
@@ -1815,7 +1946,7 @@ namespace MonMMOPatcher
             });
             rowLauncher.CheckedChanged += (s, e) => { rowShortcut.Enabled = rowLauncher.Checked && rClientInstall.Checked; UpdateButtons(); };
             y += 50;
-            rowShortcut = Add(client, new OptionRow { Title = "Add a desktop shortcut", Bounds = new Rectangle(x + 30, y, 300, 30) });
+            rowShortcut = Add(client, new OptionRow { Title = "Open Dark Glass from the MonMMO shortcuts", Bounds = new Rectangle(x + 30, y, 420, 30) });
         }
 
         private void BuildMods()
@@ -1978,10 +2109,10 @@ namespace MonMMOPatcher
                 else if (install && !has) { rowLauncher.Status = "Not in this patcher"; rowLauncher.StatusColor = Theme.Dim; }
                 rowLauncher.Enabled = Launcher.Found && (install ? has : Launcher.Installed);
                 rowLauncher.Checked = rowLauncher.Enabled;
-                rowShortcut.Title = install ? "Add a desktop shortcut" : "Also remove the desktop shortcut";
+                rowShortcut.Title = install ? "Open Dark Glass from the MonMMO shortcuts" : "Also remove the desktop shortcut";
                 rowShortcut.Visible = page == Page.Client && install;
                 rowShortcut.Enabled = rowLauncher.Checked;
-                rowShortcut.Checked = install && !File.Exists(Launcher.Shortcut);
+                rowShortcut.Checked = install && (!Launcher.Installed || DarkGlassShared.Shortcuts.Wanted(Launcher.Dir));
                 rowLauncher.Invalidate();
             }
             UpdateButtons();
@@ -2124,7 +2255,7 @@ namespace MonMMOPatcher
                         Run = (log, prog) => { if (install) Client.Install(app, pt, log); else Client.Remove(app, pt, log); }
                     });
                 }
-                steps.Add(new Step { Name = "Updating MonMMO.cfg", Run = (log, prog) => Client.SyncClasspath(app, log) });
+                steps.Add(new Step { Name = "Updating MonMMO.cfg", Run = (log, prog) => FinishClient(app, log) });
             }
             if (rowLauncher.Checked && rowLauncher.Enabled)
             {
@@ -2136,6 +2267,13 @@ namespace MonMMOPatcher
                 });
             }
             return steps;
+        }
+
+        /// <summary>After the jars were copied or deleted: the cfg, and whether the patch is out on purpose.</summary>
+        private static void FinishClient(string app, Action<string> log)
+        {
+            Client.SyncClasspath(app, log);
+            Launcher.MarkRemoved(app, !File.Exists(Path.Combine(app, "MonMMO-DarkGlass-Patch.jar")));
         }
 
         private List<Step> ModSteps()
@@ -2296,6 +2434,12 @@ namespace MonMMOPatcher
             catch (Exception ex) { Console.Error.WriteLine(ex.Message); return 1; }
         }
 
+        private static bool IsElevated()
+        {
+            try { return new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator); }
+            catch (Exception) { return true; }
+        }
+
         [STAThread]
         public static int Main(string[] args)
         {
@@ -2314,7 +2458,22 @@ namespace MonMMOPatcher
                 else if (args[i] == "--mod-set" && i + 2 < args.Length) { mode = args[i]; modId = args[++i]; modState = args[++i]; }
             }
 
-            if (mode == "--launcher-install") { Launcher.Install(false, Console.WriteLine); return 0; }
+            // Opened by hand: ask for administrator rights (the game may be in a protected folder). Started with a switch by the
+            // update checker or the launcher: never ask, or they fail with "The requested operation requires elevation".
+            // The exe's manifest stays asInvoker. When the player says no, carry on without.
+            if (mode == null && shotPage == null && !IsElevated())
+            {
+                try
+                {
+                    string self = Assembly.GetExecutingAssembly().Location;
+                    Process.Start(new ProcessStartInfo(self, dirArg == null ? "" : "--dir \"" + dirArg.TrimEnd('\\') + "\"")
+                        { UseShellExecute = true, Verb = "runas", WorkingDirectory = Path.GetDirectoryName(self) });
+                    return 0;
+                }
+                catch (Exception) { }
+            }
+
+            if (mode == "--launcher-install") { Launcher.Install(null, Console.WriteLine); return 0; }
             if (mode == "--launcher-remove") { Launcher.Remove(Console.WriteLine); return 0; }
 
             if (mode != null)
@@ -2347,13 +2506,22 @@ namespace MonMMOPatcher
                     }
                     return errors == 0 ? 0 : 1;
                 }
-                foreach (ClientPart part in Client.Parts)
+                try
                 {
-                    if (mode == "restore") Client.Remove(appDir, part, Console.WriteLine);
-                    else if (Client.HasPayload(part)) Client.Install(appDir, part, Console.WriteLine);
+                    foreach (ClientPart part in Client.Parts)
+                    {
+                        if (mode == "restore") Client.Remove(appDir, part, Console.WriteLine);
+                        else if (Client.HasPayload(part)) Client.Install(appDir, part, Console.WriteLine);
+                    }
+                    FinishClient(appDir, Console.WriteLine);
+                    return 0;
                 }
-                Client.SyncClasspath(appDir, Console.WriteLine);
-                return 0;
+                catch (Exception ex)
+                {
+                    // No crash window: the update checker reads the exit code.
+                    Console.Error.WriteLine("ERROR: " + ex.Message);
+                    return 3;
+                }
             }
 
             Application.EnableVisualStyles();

@@ -1,0 +1,7 @@
+# our recompiled input handler: replaced by the stock 0.2.230 one plus our occlusion check in touchDown
+drop com/monmmo/client/af/h/el$1
+method com/monmmo/client/af/h/el$d touchDown(IIII)Z
+# scroll bar look: 0.2.230 added a dg parameter
+method com/monmmo/client/af/h/ej a(Lcom/monmmo/client/af/l;Lcom/monmmo/client/af/h/bc;Lcom/monmmo/client/af/m/a;Lcom/monmmo/client/af/h/ek;Lcom/monmmo/client/af/h/ds;Lcom/monmmo/client/af/h/dg;)V
+# title "TRAINER"; 0.2.230 added two parameters
+method com/monmmo/client/af/h/ed <init>(Lcom/monmmo/client/af/m/an;Lcom/monmmo/client/ah/dc;Lcom/monmmo/client/af/m;Lcom/monmmo/client/af/bt;Lcom/monmmo/client/a/b;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)V

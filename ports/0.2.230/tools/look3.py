@@ -1,0 +1,8 @@
+exec(open('look2.py').read().split("f('z/cs'")[0])
+for n in 'EhAD': e('z/cs$c',n,'()')
+e('z/cs$c','b','()'); e('z/cs$c','a','(F)'); e('z/cs$c','b','(F)'); e('z/cs$c','b','(I)'); print([(d,v) for (a,b,d),v in M.items() if a==P+'z/cs' and b=='a' and 'monmmo/d/a;)' in d])
+print([(d,v,c.get(d[3:-1])) for (a,b,d),v in M.items() if a==P+'z/cs$c' and b=='D'])
+e('z/h/aj','c','()'); e('z/h/aj','e','()'); e('z/h/aj','c','(Lcom/monmmo/client/z/m/a;)'); e('ab/le','k','()')
+e('ab/pl$b','b','()'); e('ab/kj','a','(J)'); print([(d,v) for (a,b,d),v in M.items() if a==P+'z/m' and b=='e' and d.startswith('()')]); e('ab/gb','a','(II)')
+e('z/h/ag','a','(Lcom/monmmo/client/z/l;Lcom/monmmo/client/z/m/a;Lcom/monmmo/client/ab/kk;Lcom/monmmo/client/z/h/dd;)')
+e('ab','av','(Lcom/monmmo/client/ab;)'); e('ab','ah','(Lcom/monmmo/client/ab;)')

@@ -40,7 +40,7 @@ namespace DarkGlassUpdater
 
             if (Game.Running()) throw new InvalidOperationException("MonMMO was started during the update. Close it and press Update again.");
             say("Installing the patch...", 86);
-            RunPatcher(exe, "--install --dir \"" + offer.AppDir + "\"");
+            RunPatcher(exe, "--install --dir \"" + offer.AppDir + "\"" + LauncherDirArg());
             KeepPatcherCopy(exe, offer.Version);
 
             if (!Game.SkipLauncher && File.Exists(Path.Combine(Program.LauncherDir, "monmmo-launcher-darkglass.exe")))
@@ -49,7 +49,7 @@ namespace DarkGlassUpdater
                 // The patcher replaces DarkGlass-Updater.exe too. A running exe cannot be overwritten but it can be
                 // renamed, so move this process's file aside first (the patcher then finds the name free).
                 string moved = MoveSelfAside();
-                try { RunPatcher(exe, "--launcher-install"); }
+                try { RunPatcher(exe, "--launcher-install" + LauncherDirArg()); }
                 finally
                 {
                     if (moved != null && !File.Exists(UpdaterPath))
@@ -67,6 +67,12 @@ namespace DarkGlassUpdater
             Program.Log("updated to " + offer.Version);
             try { Directory.Delete(dir, true); } catch (Exception) { }
             say("Updated to v" + offer.Version + ".", 100);
+        }
+
+        /// <summary>With --data (tests) the patcher must stay out of the real launcher folder too.</summary>
+        private static string LauncherDirArg()
+        {
+            return Program.TestData ? " --launcher-dir \"" + Program.LauncherDir.TrimEnd('\\') + "\"" : "";
         }
 
         private static string MoveSelfAside()
@@ -199,8 +205,7 @@ namespace DarkGlassUpdater
             string app = Game.FindAppDir();
             string v = app == null ? null : Game.InstalledPatch(app);
             if (v != null) return v;
-            try { return File.ReadAllText(Path.Combine(Program.LauncherDir, "version.txt")).Trim(); }
-            catch (Exception) { return null; }
+            return Game.LauncherPatchVersion();
         }
 
         /// <summary>latest.json plus the release notes. Throws when darkglass.nl cannot be reached.</summary>
@@ -259,7 +264,8 @@ namespace DarkGlassUpdater
             string appDir = Game.FindAppDir();
             string client = appDir == null ? null : Game.ClientVersion(appDir);
             string latestClient = (string)l["latest_client"];
-            bool available = installed == null || Offer.Cmp(latest, installed) > 0;
+            bool wiped = appDir != null && Game.PatchWiped(appDir);
+            bool available = installed == null || Offer.Cmp(latest, installed) > (wiped ? -1 : 0);
             string reason = null;
             if (available && client != null && latestClient != null && client != latestClient)
             {
@@ -270,6 +276,7 @@ namespace DarkGlassUpdater
             res["latest"] = latest;
             res["available"] = available;
             res["reason"] = reason;
+            res["wiped"] = wiped;
             res["client"] = client;
             res["latest_client"] = latestClient;
             res["tag"] = l["tag"];

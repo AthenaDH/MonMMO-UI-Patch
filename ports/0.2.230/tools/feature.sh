@@ -1,0 +1,2 @@
+# feature.sh <jar> : Skip NPC dialogue / Faster Battles / Auto Talk on the client's real classes
+. ./run_merge.sh; [ $S/w/cls/FeatureTest.class -nt FeatureTest.java ] || $J/javac -nowarn -cp "$CP" -d $S/w/cls FeatureTest.java 2>/dev/null || { echo "Exception: FeatureTest does not compile"; exit 1; }; A="C:/Users/Harun/AppData/Local/MonMMO/game/MonMMO/app"; LIB=$(ls $A/*.jar | grep -v -i darkglass | tr '\n' ';'); mkdir -p $S/w/ft; cd $S/w/ft; "$A/../runtime/bin/java.exe" -cp "$1;$LIB$S/w/cls" FeatureTest 2>&1 | grep -v WARNING

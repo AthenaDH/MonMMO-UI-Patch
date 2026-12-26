@@ -1,0 +1,50 @@
+ALOAD 0
+INVOKESPECIAL java/lang/Object.<init>()V
+ALOAD 0
+ALOAD 1
+PUTFIELD com/monmmo/client/af/h/ed.b:Lcom/monmmo/client/af/m/an;
+ALOAD 0
+ALOAD 2
+PUTFIELD com/monmmo/client/af/h/ed.c:Lcom/monmmo/client/ah/dc;
+ALOAD 0
+ALOAD 3
+PUTFIELD com/monmmo/client/af/h/ed.d:Lcom/monmmo/client/af/m;
+ALOAD 0
+ALOAD 4
+PUTFIELD com/monmmo/client/af/h/ed.e:Lcom/monmmo/client/af/bt;
+ALOAD 0
+ALOAD 5
+PUTFIELD com/monmmo/client/af/h/ed.f:Lcom/monmmo/client/a/b;
+ALOAD 0
+ALOAD 6
+PUTFIELD com/monmmo/client/af/h/ed.g:Lkotlin/jvm/functions/Function0;
+ALOAD 0
+ALOAD 7
+PUTFIELD com/monmmo/client/af/h/ed.h:Lkotlin/jvm/functions/Function0;
+ALOAD 0
+GETSTATIC com/monmmo/client/af/c$b.a:Lcom/monmmo/client/af/c$b;
+PUTFIELD com/monmmo/client/af/h/ed.i:Lcom/monmmo/client/af/c$b;
+ALOAD 0
+INVOKESTATIC kotlin/collections/CollectionsKt.emptyList()Ljava/util/List;
+PUTFIELD com/monmmo/client/af/h/ed.k:Ljava/util/List;
+ALOAD 0
+LDC "trainer"
+INVOKESTATIC com/monmmo/client/af/h/gk.c(Ljava/lang/String;)Ljava/lang/String;
+PUTFIELD com/monmmo/client/af/h/ed.l:Ljava/lang/String;
+ALOAD 0
+LDC "TRAINER"
+PUTFIELD com/monmmo/client/af/h/ed.m:Ljava/lang/String;
+ALOAD 0
+ICONST_1
+PUTFIELD com/monmmo/client/af/h/ed.n:Z
+ALOAD 0
+NEW com/monmmo/client/af/h/bc
+DUP
+INVOKESPECIAL com/monmmo/client/af/h/bc.<init>()V
+PUTFIELD com/monmmo/client/af/h/ed.o:Lcom/monmmo/client/af/h/bc;
+ALOAD 0
+NEW com/monmmo/client/af/h/dg
+DUP
+INVOKESPECIAL com/monmmo/client/af/h/dg.<init>()V
+PUTFIELD com/monmmo/client/af/h/ed.p:Lcom/monmmo/client/af/h/dg;
+RETURN

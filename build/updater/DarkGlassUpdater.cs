@@ -35,6 +35,8 @@ namespace DarkGlassUpdater
         public static string LauncherDir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MonMMO Launcher");
         public static string Feed = FeedBase;
         public static int Port = 47613;
+        /// <summary>--data was given.</summary>
+        public static bool TestData;
         public static bool NoWatch;
         /// <summary>Keep the bridge up when the launcher is closed (autostart at logon, or --resident).</summary>
         public static bool Resident;
@@ -76,7 +78,7 @@ namespace DarkGlassUpdater
             {
                 if (args[i] == "--feed") feed = args[i + 1];
                 else if (args[i] == "--app") Game.AppOverride = args[i + 1]; // testing on a copy of the game
-                else if (args[i] == "--data") LauncherDir = args[i + 1];      // testing: stand-in for %LOCALAPPDATA%\MonMMO Launcher
+                else if (args[i] == "--data") { LauncherDir = Path.GetFullPath(args[i + 1]); TestData = true; } // testing: stand-in for %LOCALAPPDATA%\MonMMO Launcher
                 else if (args[i] == "--port") Port = int.Parse(args[i + 1]);  // testing on a spare port
                 else if (args[i] == "--mods-dir") ExtraModsDir = args[i + 1]; // testing: extra folder of local mod packages
                 else if (args[i] == "--allow-origin") AppOrigins = AppOrigins.Concat(new[] { args[i + 1] }).ToArray(); // testing: serve a page from a test web server
@@ -92,6 +94,9 @@ namespace DarkGlassUpdater
                 return 0;
             }
             CleanOld();
+            if (!checkOnly) RepairLauncher(!args.Contains("--serve"));
+            try { if (DarkGlassShared.Shortcuts.Wanted(LauncherDir)) DarkGlassShared.Shortcuts.Point(LauncherDir, true, TestData, Log); }
+            catch (Exception ex) { Log("shortcuts: " + ex.Message); }
             Game.SkipLauncher = args.Contains("--no-launcher-update");
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
@@ -168,6 +173,30 @@ namespace DarkGlassUpdater
             catch (Exception) { }
         }
 
+        /// <summary>
+        /// The Dark Glass launcher is gone while this program is still here (antivirus does that): put it back from the kept
+        /// patcher. When that fails, say so instead of silently opening the original launcher.
+        /// </summary>
+        private static void RepairLauncher(bool tell)
+        {
+            string exe = Path.Combine(LauncherDir, "monmmo-launcher-darkglass.exe"), patcher = Path.Combine(LauncherDir, "darkglass", "MonMMO-Patcher.exe");
+            if (File.Exists(exe)) return;
+            Log("the Dark Glass launcher is missing");
+            try
+            {
+                if (File.Exists(patcher))
+                {
+                    ProcessStartInfo si = new ProcessStartInfo(patcher, "--launcher-install" + (TestData ? " --launcher-dir \"" + LauncherDir.TrimEnd('\\') + "\"" : "")) { UseShellExecute = false, CreateNoWindow = true };
+                    using (Process p = Process.Start(si)) p.WaitForExit(60000);
+                }
+            }
+            catch (Exception ex) { Log("repair failed: " + ex.Message); }
+            Log(File.Exists(exe) ? "the Dark Glass launcher was put back" : "the Dark Glass launcher could not be put back");
+            if (!File.Exists(exe) && tell && !TestData)
+                MessageBox.Show("The Dark Glass launcher is missing, so the original launcher opens instead.\n\nYour antivirus may have removed it. Allow \"monmmo-launcher-darkglass.exe\" there, then run MonMMO-Patcher.exe again.",
+                    "MonMMO Dark Glass", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+
         /// <summary>Opens the Dark Glass launcher (or the original one); true when it is the Dark Glass one.</summary>
         public static bool StartLauncher()
         {
@@ -187,6 +216,8 @@ namespace DarkGlassUpdater
 
     internal sealed class Offer
     {
+        /// <summary>The patch was installed, but a game update replaced the game's app folder and took it out.</summary>
+        public bool Wiped;
         public string Version, Installed, ClientVersion, Tag, AppDir, PatcherUrl, Sha256, NotesUrl, Feed;
         public long Size;
         public string Notes = "";
@@ -203,20 +234,28 @@ namespace DarkGlassUpdater
             if (appDir == null) { Program.Log("no game folder found"); return null; }
             string client = Game.ClientVersion(appDir);
             string installed = Game.InstalledPatch(appDir);
-            if (installed == null && !File.Exists(Path.Combine(appDir, "MonMMO-DarkGlass-Patch.jar")))
+            bool wiped = Game.PatchWiped(appDir);
+            if (wiped)
             {
+                installed = Game.LauncherPatchVersion();
+                Program.Log("a game update removed the Dark Glass patch (v" + installed + " was installed) from " + appDir);
+            }
+            else if (!ignoreSkip && !File.Exists(Path.Combine(appDir, "MonMMO-DarkGlass-Patch.jar")))
+            {
+                // Taken out with the patcher, or never installed: do not offer it by itself. Asking for it in the launcher (ignoreSkip) is fine.
                 Program.Log("the Dark Glass patch is not installed in " + appDir);
                 return null;
             }
 
             string json = Net.GetText(feed + "latest.json", 4000);
             var d = (Dictionary<string, object>)new JavaScriptSerializer().DeserializeObject(json);
-            Offer o = new Offer { Feed = feed, AppDir = appDir, Installed = installed ?? "unknown", Tag = Get(d, "tag"),
+            Offer o = new Offer { Feed = feed, AppDir = appDir, Wiped = wiped, Installed = installed ?? "unknown", Tag = Get(d, "tag"),
                                   Version = Get(d, "patch_version"), ClientVersion = Get(d, "client_version") };
             if (o.Version == null) throw new InvalidDataException("latest.json has no patch_version");
             Program.Log("installed " + o.Installed + " (client " + client + "), latest " + o.Version + " (client " + o.ClientVersion + ")");
 
-            if (installed != null && Cmp(o.Version, installed) <= 0) return null;
+            // A wiped patch is put back even when it is the version the player already had, but never an older one.
+            if (installed != null && Cmp(o.Version, installed) < (wiped ? 0 : 1)) return null;
             if (client != null && o.ClientVersion != null && client != o.ClientVersion)
             {
                 Program.Log("latest is built for client " + o.ClientVersion + ", this game is " + client + ": not offered");
@@ -304,6 +343,8 @@ namespace DarkGlassUpdater
             List<string> roots = new List<string>();
             string saved = PatcherSetting("gameDir");
             if (!string.IsNullOrWhiteSpace(saved)) roots.Add(saved.Trim());
+            string chosen = LauncherGameDir();
+            if (chosen != null) roots.Add(chosen);
             roots.Add(Path.Combine(local, "MonMMO", "game", "MonMMO"));
             roots.Add(Path.Combine(local, "MonMMO", "game"));
             roots.Add(Path.Combine(local, "MonMMO"));
@@ -312,6 +353,20 @@ namespace DarkGlassUpdater
                 foreach (string c in new[] { r, Path.Combine(r, "app"), Path.Combine(r, "MonMMO", "app") })
                     if (File.Exists(Path.Combine(c, "MonMMO.cfg"))) return c;
             return null;
+        }
+
+        /// <summary>The game folder chosen in the official launcher (0.8.89 and newer, Settings), or null for the default one.</summary>
+        private static string LauncherGameDir()
+        {
+            try
+            {
+                string f = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MonMMO Launcher", "config.json");
+                if (!File.Exists(f)) return null;
+                var d = new JavaScriptSerializer { MaxJsonLength = int.MaxValue }.DeserializeObject(File.ReadAllText(f, Encoding.UTF8)) as Dictionary<string, object>;
+                object v;
+                return d != null && d.TryGetValue("gameDir", out v) && v is string && ((string)v).Trim().Length > 0 ? ((string)v).Trim() : null;
+            }
+            catch (Exception) { return null; }
         }
 
         /// <summary>From app\client-X.Y.Z.jar.</summary>
@@ -323,6 +378,30 @@ namespace DarkGlassUpdater
                 if (m.Success) return m.Groups[1].Value;
             }
             return null;
+        }
+
+        /// <summary>
+        /// True when the patch was installed on this PC but its jar is gone. The official launcher replaces the whole app
+        /// folder when it updates the game, which deletes the jar and MonMMO-DarkGlass.version with it; only version.txt
+        /// beside the launcher still says that this player uses Dark Glass. A patch that the player took out with the
+        /// patcher (it leaves darkglass\patch-removed) does not count.
+        /// </summary>
+        public static bool PatchWiped(string appDir)
+        {
+            return !File.Exists(Path.Combine(appDir, "MonMMO-DarkGlass-Patch.jar"))
+                && !File.Exists(Path.Combine(Program.LauncherDir, "darkglass", "patch-removed"))
+                && LauncherPatchVersion() != null;
+        }
+
+        /// <summary>version.txt beside the launcher: the patch version that was installed last.</summary>
+        public static string LauncherPatchVersion()
+        {
+            try
+            {
+                string v = File.ReadAllText(Path.Combine(Program.LauncherDir, "version.txt")).Trim();
+                return v.Length == 0 ? null : v;
+            }
+            catch (Exception) { return null; }
         }
 
         public static string InstalledPatch(string appDir)
@@ -568,7 +647,7 @@ namespace DarkGlassUpdater
 
             Controls.Add(new Label { Text = "DARK GLASS PATCH", ForeColor = Cyan, Font = new Font("Segoe UI Semibold", 8.25f), Location = new Point(28, 22), AutoSize = true, BackColor = Color.Transparent });
             Controls.Add(new Label { Text = "v" + o.Version + " is ready", ForeColor = Text_, Font = new Font("Segoe UI Semibold", 19f), Location = new Point(24, 40), AutoSize = true, BackColor = Color.Transparent });
-            Controls.Add(new Label { Text = "You have " + (o.Installed == "unknown" ? "an older version" : "v" + o.Installed) + ". Updating takes about a minute and keeps a backup.", ForeColor = Muted, Location = new Point(28, 80), Size = new Size(510, 20), BackColor = Color.Transparent });
+            Controls.Add(new Label { Text = o.Wiped ? "A game update removed Dark Glass (you had v" + o.Installed + "). Press Update to put it back." : "You have " + (o.Installed == "unknown" ? "an older version" : "v" + o.Installed) + ". Updating takes about a minute and keeps a backup.", ForeColor = Muted, Location = new Point(28, 80), Size = new Size(510, 20), BackColor = Color.Transparent });
 
             notes = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BorderStyle = BorderStyle.None, BackColor = Card, ForeColor = Text_,
                                   Location = new Point(40, 122), Size = new Size(480, 196), Text = o.Notes.Length > 0 ? o.Notes : "See darkglass.nl for what changed.", TabStop = false };

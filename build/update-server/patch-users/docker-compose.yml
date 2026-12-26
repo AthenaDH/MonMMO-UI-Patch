@@ -1,0 +1,19 @@
+# darkglass.nl/api/patch-users. Own project, joined to the web server's network; no ports are opened on the host.
+name: darkglass-patch-users
+services:
+  patch-users:
+    image: python:3.13-alpine
+    container_name: darkglass-patch-users
+    restart: unless-stopped
+    command: ["python", "-u", "/app/patch_users.py"]
+    volumes: ["./patch_users.py:/app/patch_users.py:ro"]
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 200
+    networks: [asteria_backend]
+networks:
+  asteria_backend:
+    external: true
