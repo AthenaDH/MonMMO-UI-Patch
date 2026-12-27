@@ -1,0 +1,24 @@
+# class old new   (only where the constant feeds a reflection lookup)
+af/b/DarkGlassBattle bZ cu
+af/b/DarkGlassBattle ay aC
+af/b/DarkGlassBattle au ay
+af/b/DarkGlassBattle u w
+af/b/DarkGlassBattle v x
+af/b/DarkGlassBattle p r
+af/b/DarkGlassBattle t v
+af/b/DarkGlassBattle n p
+af/b/DarkGlassBattle F O
+af/h/EncounterTracker bZ cu
+af/h/EncounterTracker iU jM
+af/h/HudLayout jf jX
+af/h/dr ah aw
+af/h/dr bk cm
+af/h/MinimapWidget bk cm
+af/h/MinimapWidget bE bZ
+af/h/MinimapWidget bI cd
+af/h/MinimapWidget aD aE
+af/h/MinimapWidget aW aY
+af/h/MinimapWidget A H
+af/h/MinimapWidget B I
+darkglass/OcclusionProbe k n
+darkglass/OcclusionProbe J M

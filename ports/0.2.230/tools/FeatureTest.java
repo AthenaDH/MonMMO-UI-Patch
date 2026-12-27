@@ -1,0 +1,46 @@
+import java.lang.reflect.*; import java.util.*;
+/** Runs the client's real dialogue and battle-timing classes with the Instant Strings toggles. No window, no login, no network. */
+public class FeatureTest {
+  static final String P="com.monmmo.client."; static ClassLoader L=FeatureTest.class.getClassLoader(); static int bad=0; static sun.misc.Unsafe U;
+  static Class<?> k(String n) throws Exception { return Class.forName(P+n,true,L); }
+  static Field f(Class<?> c,String n) throws Exception { Field f=c.getDeclaredField(n); f.setAccessible(true); return f; }
+  static void check(String w,boolean ok){ System.out.println((ok?"PASS ":"FAIL ")+w); if(!ok) bad++; }
+  static Object fn(Class<?> i,List<Object> log){ return Proxy.newProxyInstance(L,new Class<?>[]{i},(p,m,a)->{ if(m.getName().equals("invoke")&&log!=null) log.add(a==null?"()":Arrays.toString(a)); return m.getName().equals("toString")?"fn":null; }); }
+  static Object alloc(Class<?> c) throws Exception { return U.allocateInstance(c); }
+  static Object app, dlg; static Class<?> cw,pg,ty,hud,et; static Map<String,Object> prefs=new HashMap<>();
+  static void toggles(boolean skip,boolean battle,boolean talk) throws Exception { for(var e:Map.of("instantStringsLoaded",true,"instantDialogueEnabled",skip,"instantBattleTextEnabled",battle,"autoTalkEnabled",talk).entrySet()) f(hud,e.getKey()).set(null,e.getValue()); }
+  static Object page(int type,List<Object> log,int lines) throws Exception { Class<?> d=k("af.cw$d"), e=k("af.cw$e"); List<Object> pages=new ArrayList<>(); for(int i=0;i<lines;i++){ Constructor<?> ec=null; for(var c:e.getDeclaredConstructors()) if(c.getParameterCount()==2) ec=c; ec.setAccessible(true); Object run=ec.newInstance("Hello there, trainer "+i,0); pages.add(d.getConstructor(List.class,int.class).newInstance(List.of(List.of(run)),0)); }
+    Constructor<?> pc=null; for(var c:pg.getDeclaredConstructors()) if(c.getParameterCount()==20) pc=c; pc.setAccessible(true); Object[] a=new Object[20]; Class<?>[] t=pc.getParameterTypes(); for(int i=0;i<20;i++) a[i]=t[i]==boolean.class?(Object)false:t[i]==int.class?(Object)0:t[i]==long.class?(Object)0L:null;
+    a[1]=ty.getEnumConstants()[type]; a[2]="Hello"; a[3]=pages; a[4]=type==1?List.of("Yes","No"):List.of(); a[6]=List.of(); a[7]=true; for(int i=8;i<12;i++) a[i]=fn(t[i],log); Object p=pc.newInstance(a); f(cw,"l").set(dlg,p); return p; }
+  static boolean fullPage(Object p) throws Exception { Method m=pg.getMethod("E"); m.setAccessible(true); return (Boolean)m.invoke(p); }
+  interface Tick { void go(int n) throws Exception; } static Tick tick;
+  static float w(Object p) throws Exception { return f(pg,"w").getFloat(p); }
+  public static void main(String[] x) throws Exception {
+    Field u=sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); u.setAccessible(true); U=(sun.misc.Unsafe)u.get(null);
+    Class<?> ad=Class.forName(P+"ad",false,L); app=alloc(ad); cw=k("af.cw"); pg=k("af.cw$c"); ty=k("af.cw$b"); hud=k("af.h.HudLayout"); et=k("af.h.EncounterTracker");
+    Class<?> gdx=Class.forName("com.badlogic.gdx.Gdx",true,L), ai=Class.forName("com.badlogic.gdx.Application",true,L), pf=Class.forName("com.badlogic.gdx.Preferences",true,L);
+    Object prf=Proxy.newProxyInstance(L,new Class<?>[]{pf},(p,m,a)->{ String n=m.getName(); if(n.startsWith("put")){ prefs.put((String)a[0],a[1]); return p; } if(n.startsWith("get")&&a!=null) return prefs.getOrDefault(a[0],a.length>1?a[1]:m.getReturnType()==boolean.class?(Object)false:m.getReturnType()==String.class?"":(Object)0); return m.getReturnType()==boolean.class?(Object)false:null; });
+    gdx.getField("app").set(null,Proxy.newProxyInstance(L,new Class<?>[]{ai},(p,m,a)->switch(m.getName()){ case "getApplicationListener"->app; case "getPreferences"->prf; default->m.getReturnType()==int.class?(Object)0:m.getReturnType()==boolean.class?(Object)false:null; }));
+    Constructor<?> cc=cw.getConstructors()[0]; List<Object> sent=new ArrayList<>(); Object[] ca=new Object[cc.getParameterCount()]; for(int i=0;i<ca.length;i++){ Class<?> t=cc.getParameterTypes()[i]; ca[i]=t.isInterface()?fn(t,sent):t.isEnum()?t.getEnumConstants()[0]:alloc(t); } 
+    try{ dlg=cc.newInstance(ca); }catch(InvocationTargetException e){ throw new RuntimeException("dialogue constructor",e.getCause()); }
+    // the sound object needs a real queue: give every null collection field of it an empty one
+    Object snd=f(cw,"c").get(dlg); for(Class<?> c=snd.getClass();c!=null&&c!=Object.class;c=c.getSuperclass()) for(Field g:c.getDeclaredFields()){ if(Modifier.isStatic(g.getModifiers())) continue; g.setAccessible(true); if(g.get(snd)!=null) continue; Class<?> t=g.getType(); Object v=t.isInterface()&&t.getName().startsWith("kotlin")?fn(t,null):t.isAssignableFrom(ArrayList.class)?new ArrayList<>():t.isAssignableFrom(LinkedHashMap.class)?new LinkedHashMap<>():t.isAssignableFrom(HashSet.class)?new HashSet<>():t==ArrayDeque.class?new ArrayDeque<>():null; if(v!=null) g.set(snd,v); }
+    f(ad,"jM").set(app,dlg); Method poll=et.getDeclaredMethod("pollInstantStrings"); poll.setAccessible(true);
+    try{ Method s=null; for(Method m:snd.getClass().getMethods()) if(m.getName().equals("a")&&m.getParameterCount()==4&&m.getParameterTypes()[0]==String.class) s=m; if(s!=null) s.invoke(snd,"menu-move","t",0f,0f); System.out.println("sound stub ok"); }catch(InvocationTargetException e){ System.out.println("sound stub: "+e.getCause()+" at "+e.getCause().getStackTrace()[0]); }
+    toggles(false,false,false); List<Object> log=new ArrayList<>(); Object p=page(0,log,3); poll.invoke(null); check("toggles off: dialogue is left alone",w(p)==0f&&f(cw,"l").get(dlg)==p&&f(pg,"v").getInt(p)==0);
+    Field clock=Class.forName("darkglass.FastText",true,L).getField("testNanos"); clock.setLong(null,1_000_000_000L); tick=n->{ for(int i=0;i<n;i++){ clock.setLong(null,clock.getLong(null)+16_000_000L); poll.invoke(null); } };
+    toggles(true,false,false); p=page(0,log,3); tick.go(2); float part=w(p); check("Faster NPC Text: text types, it is not there at once ("+part+")",part>0f&&!fullPage(p)&&f(pg,"v").getInt(p)==0);
+    tick.go(12); check("Faster NPC Text: a full page stays for a moment",fullPage(p)&&f(pg,"v").getInt(p)==0); tick.go(150); check("Faster NPC Text: 3 pages go by within 2.6 s (page "+f(pg,"v").getInt(p)+", answered "+f(pg,"A").getBoolean(p)+", box still open "+(f(cw,"l").get(dlg)==p)+")",f(pg,"v").getInt(p)==2&&f(pg,"A").getBoolean(p));
+    toggles(true,false,false); List<Object> q=new ArrayList<>(); p=page(1,q,1); tick.go(120); check("Faster NPC Text: a Yes/No question waits for the player",!f(pg,"A").getBoolean(p)&&q.isEmpty());
+    toggles(true,false,true); p=page(1,q,1); tick.go(120); check("Auto Talk: Yes/No answered Yes "+q,q.contains("[true]"));
+    toggles(true,false,true); List<Object> mq=new ArrayList<>(); p=page(2,mq,1); tick.go(120); check("Auto Talk: a menu (shop, move choice) is not answered",!f(pg,"A").getBoolean(p)&&mq.isEmpty());
+    Class<?> ar=k("af.b.ar"); Object T=f(ar,"a").get(null); Method set=hud.getMethod("setInstantBattleText",boolean.class); int zero=0,n=0; StringBuilder sb=new StringBuilder();
+    set.invoke(null,false); Map<Method,Float> off=new LinkedHashMap<>(); for(Method m:ar.getDeclaredMethods()) if(m.getReturnType()==float.class&&Modifier.isPublic(m.getModifiers())&&!Modifier.isStatic(m.getModifiers())&&Arrays.stream(m.getParameterTypes()).allMatch(t->t==int.class)){ Object[] a=new Object[m.getParameterCount()]; for(int i=0;i<a.length;i++) a[i]=new int[]{40,10,50}[i]; off.put(m,(Float)m.invoke(T,a)); }
+    set.invoke(null,true); for(var e:off.entrySet()){ Object[] a=new Object[e.getKey().getParameterCount()]; for(int i=0;i<a.length;i++) a[i]=new int[]{40,10,50}[i]; float v=(Float)e.getKey().invoke(T,a); n++; if(v==0f) zero++; else sb.append(" "+e.getKey().getName()+"/"+a.length+" "+e.getValue()+"->"+v); }
+    check("Faster Battles on: "+zero+" of "+n+" battle waits are 0; others:"+sb,zero>=n-2&&off.values().stream().anyMatch(v->v>0)); check("Battle: client skip flag is on",(Boolean)ar.getMethod("a").invoke(T));
+    set.invoke(null,false); check("Battle: turning it off restores normal waits",!(Boolean)ar.getMethod("a").invoke(T)); check("choice is saved "+prefs,prefs.containsKey("instant.battle"));
+    boolean gone=false; try{ Class.forName("darkglass.AutoHatcher",false,L); }catch(ClassNotFoundException e){ gone=true; } check("Auto Hatcher class is not in the jar",gone);
+    Object an=k("af.m.an").getConstructor().newInstance(); Method flag=an.getClass().getMethod("a",int.class,int.class,int.class); for(int i=2080;i<=2084;i++) flag.invoke(an,0,i,1); for(int i=1361;i<=1376;i++) flag.invoke(an,4,i,1);
+    Method of=Class.forName("darkglass.Badges",true,L).getMethod("of",Object.class,int.class); List<?> kb=(List<?>)of.invoke(null,an,0), jb=(List<?>)of.invoke(null,an,4); int got=Collections.frequency(kb,true)+Collections.frequency(jb.subList(0,8),true); check("Badges: 16 in Johto and 5 in Kanto count as 16 of 16, got "+got,got==16&&kb.size()==8);
+    Object an2=k("af.m.an").getConstructor().newInstance(); flag.invoke(an2,0,2080,1); check("Badges: a Kanto-only trainer keeps 1",Collections.frequency((List<?>)of.invoke(null,an2,0),true)==1);
+    System.out.println(bad==0?"ALL PASSED":"FAILED "+bad); System.exit(bad==0?0:1); } }

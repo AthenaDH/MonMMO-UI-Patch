@@ -36,7 +36,7 @@ A non-destructive UI and quality-of-life patch for **MonMMO**, built around a **
 - **Encounter Tracker**: live wild-battle counter, per-species table, shiny rate, last shiny and phase stats, history feed and pinned mini-HUD.
 
 ### Quality of life
-- **Instant Strings menu** (the `Text` pill under the minimap): skip NPC dialogue, **Battle (No Animations)**, **Auto Talk** (advances pages and answers *Yes*) and **Auto Hatcher (10 Tiles)** that walks 10 tiles up and down so eggs hatch.
+- **Instant Strings menu** (the `Text` pill under the minimap): skip NPC dialogue, **Faster Battles** and **Auto Talk** (advances pages and answers *Yes*).
 - **Auto Follow**: moving a Pokémon to party slot 1 also makes it your follower.
 - **PC boxes**: search bar (name, species, nature, `shiny`, `alpha`), shiny and alpha marks, coloured IVs in the hover panel; the Summary screen shows the animated Pokémon.
 - **Global chat** is the default channel.

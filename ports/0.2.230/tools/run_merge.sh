@@ -1,0 +1,1 @@
+S="C:/Users/Harun/AppData/Local/Temp/claude/s/688226416283/scratchpad"; J="/c/Users/Harun/Downloads/PiratedVersion-main/local/tools/jdk-25.0.5.1+2/bin"; CP="$S/asm/asm-9.10.1.jar;$S/asm/asm-tree-9.10.1.jar;$S/asm/asm-util-9.10.1.jar;$S/asm/asm-analysis-9.10.1.jar;$S/asm/asm-commons-9.10.1.jar;$S/w/cls"
