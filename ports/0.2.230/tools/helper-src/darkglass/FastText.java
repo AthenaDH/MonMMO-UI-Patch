@@ -4,22 +4,15 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
 /**
- * Faster NPC Text and Auto Talk: text types quickly, each page stays for a moment, then it continues by itself.
+ * Instant NPC Text and Auto Talk: ordinary text appears and continues immediately.
  * The box itself is left to the game: the server holds the player until it closes the talk, so it stays until then.
- * Called every frame. Reflection, because the client has a class and a package with the same name (af).
+ * Called every frame. Also forwards the per-frame AutoBattle and PatchUsers maintenance calls.
+ * Reflection, because the client has a class and a package with the same name (af).
  */
 public final class FastText {
-    static final float CHARS_PER_SECOND = 160f, PAGE_PAUSE = 0.5f;
-    /** Set by the tests; 0 = real time. */
-    public static long testNanos;
-
     private static Field dialogue, page, typed, index;
     private static Method done, answered, kind, layout, length, setTyped, setAge, setChoice, press, skip, talk;
     private static Object confirm;
-    private static Object lastPage;
-    private static int lastIndex;
-    private static long last;
-    private static float shown;
     private static boolean broken;
 
     private static Method method(Class<?> c, String name, Class<?>... args) throws ReflectiveOperationException {
@@ -58,6 +51,7 @@ public final class FastText {
     }
 
     public static void poll(Object game) {
+        AutoBattle.poll(game);
         PatchUsers.tick(game);
         if (broken || game == null) {
             return;
@@ -69,31 +63,15 @@ public final class FastText {
             boolean auto = (Boolean) talk.invoke(null);
             Object box = auto || (Boolean) skip.invoke(null) ? dialogue.get(game) : null;
             Object p = box == null ? null : page.get(box);
-            long now = testNanos != 0L ? testNanos : System.nanoTime();
-            float dt = Math.min((now - last) / 1e9f, 0.1f);
-            last = now;
-            if (p == null) {
-                lastPage = null;
-                return;
-            }
-            int i = index.getInt(p);
-            if (p != lastPage || i != lastIndex) {
-                lastPage = p;
-                lastIndex = i;
-                shown = 0f;
-                dt = 0f;
-            }
-            if ((Boolean) answered.invoke(p)) {
+            if (p == null || (Boolean) answered.invoke(p)) {
                 return;
             }
             if (!(Boolean) done.invoke(p)) {
                 float all = ((Number) length.invoke(layout.invoke(p))).floatValue();
-                setTyped.invoke(p, Math.min(typed.getFloat(p) + CHARS_PER_SECOND * dt, all));
-                return;
+                setTyped.invoke(p, all);
             }
-            shown += dt;
             int k = ((Enum<?>) kind.invoke(p)).ordinal();
-            if (shown < PAGE_PAUSE || k > 1 || k == 1 && !auto) {
+            if (k > 1 || k == 1 && !auto) {
                 return;
             }
             if (k == 1) {
@@ -101,7 +79,6 @@ public final class FastText {
             }
             setAge.invoke(p, 1f);
             press.invoke(box, confirm);
-            shown = 0f;
         } catch (Throwable t) {
             broken = true;
             System.out.println("[fast text] switched off: " + t);
